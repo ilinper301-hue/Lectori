@@ -17,6 +17,18 @@ Reglas de trabajo: `CLAUDE.md`. Plan de mejoras por fases: `PLAN-DISENO.md`.
 
 ## Últimos cambios
 
+- **B1, caché lectori-v22**. Instaladas y aprobadas las 107 de CH, LL, W e inversas. Total de 213 sílabas de 286 y 29 letras. Quedan 60 trabadas y 13 diptongos. Usa la voz Lectori B1 a velocidad 1,0 en el estudio. Selecciónala expresamente porque el valor predeterminado sigue siendo Sara.
+
+- **Sílabas directas B1** (caché `lectori-v21`). Instaladas las 31 de C, Q, K, Z, G y J. Se precargan todas las sílabas instaladas. Verificadas las 31 sin conexión y 140 pruebas de Node. En revisión 107 sílabas de CH, LL, W e inversas.
+
+- **Sílabas directas B1** (caché `lectori-v20`). Instaladas D, F, B, V, Ñ e Y. Las 30 se reproducen sin conexión en Chromium tras la precarga. Corregida la transcripción de ge y gi en Audio Studio. Pasan 140 pruebas de Node y 3 del estudio.
+
+- **Sílabas directas B1** (caché `lectori-v19`). Instaladas las 30 tomas aprobadas de M, P, L, S, T y N. Verificadas las 140 pruebas de Node y la reproducción de las 30 en Chromium sin conexión después de la precarga.
+
+- **Vibrantes B1** (caché `lectori-v18`). Instaladas las diez tomas aprobadas de ra–ru y rra–rru, extraídas entre vocales. En formar palabras, ra al inicio suena fuerte (rana), en cara suena suave y en perro se conserva rr. Verificadas las 140 pruebas de Node, la reproducción en Chromium y las diez respuestas sin conexión tras la precarga.
+
+- **Audio Studio** (fuera de las fases, caché `lectori-v17`). Ver `studio/README.md`. Editor local para Eleven v4 con r simple y rr múltiple, importación, revisión e instalación explícita. Letras largas en WAV y precarga limitada. Se conservan las 34 grabaciones. Pruebas con API simulada. Sara Martin preseleccionada y verificada en el catálogo de ElevenLabs. Pendiente probar la síntesis real desde el estudio.
+
 - **2026-11-23 · Sílabas inversas en más letras (decisión del tutor: «inversas para todas»). Versión 3.44, caché `lectori-v16`.**
   - `SYL`: se añaden inversas a f, p, t, b, v, k, c, g, j, w (vocal + letra) y a y (ay ey oy uy; «iy» no). Nivel x: sílabas nuevas `ax ex ix ox ux` (antes no tenía subnivel Sílabas).
   - Sin inversas, por no poder pronunciarse al final de sílaba: h (muda), q (siempre «qu»), ñ, ll y ch.
@@ -237,8 +249,7 @@ Reglas de trabajo: `CLAUDE.md`. Plan de mejoras por fases: `PLAN-DISENO.md`.
 - Las notas borradas pueden volver al «Añadir» una copia antigua.
 - Las copias automáticas son solo de este dispositivo (5 últimas); no sustituyen a guardar copias fuera.
 - Modo Sola: los emojis se ven distintos según el dispositivo (👩‍🍼 necesita Android 11 o superior; en uno más antiguo puede salir como dos dibujos).
-- Audio: solo hay grabadas las 29 letras y 5 sílabas (`ha–hu`); el resto lo dice la voz del dispositivo (`lista-audios.csv`
-  prevé 1.893 más).
+- Audio: hay grabadas 29 letras y 213 sílabas. El resto usa la voz del dispositivo.
 - «Le cuesta»: junto a cada letra/sílaba el número pequeño es el total de fallos (incluye los antiguos de homófonas).
 - En oscuro, el informe y la evaluación tienen texto ilegible; pistas con poco contraste. Fase 9.
 

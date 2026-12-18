@@ -31,6 +31,8 @@ test('say(): pide a la red solo audios de AUDL; lo demás lo dice la voz sin pet
   L.ctx.SpeechSynthesisUtterance = function (t) { this.text = t; };
   L.ctx.speechSynthesis = { cancel() {}, getVoices: () => [], speak(u) { hablado.push(u.text); setTimeout(() => u.onend && u.onend(), 0); } };
   L.ctx.setTimeout = setTimeout;
+  // Simular entradas pendientes incluso después de instalar tomas con el estudio.
+  L.ev("['silabas/ma','palabras/mesa','letras/rr','instrucciones/c'].forEach(id=>AUDL.delete(id))");
   // Letra con audio, sílaba con audio, y los que no lo tienen.
   await L.ev(`say('l:m','mmm',.6)`);
   await L.ev(`say('s:ha','ha',.7)`);
@@ -45,7 +47,7 @@ test('say(): pide a la red solo audios de AUDL; lo demás lo dice la voz sin pet
   assert.equal(pedidos.length, 2);
 });
 
-test('sndL: no pide nunca «<letra>-largo» (no existe ninguno)', async () => {
+test('sndL: solo pide las letras largas instaladas, en WAV', async () => {
   const L = cargar();
   const pedidos = [];
   L.ctx.Audio = function (src) { pedidos.push(src); const a = { src, pause() {}, play() { setTimeout(() => a.onplaying && a.onplaying(), 0); setTimeout(() => a.onended && a.onended(), 1); return Promise.resolve(); } }; return a; };
@@ -53,11 +55,36 @@ test('sndL: no pide nunca «<letra>-largo» (no existe ninguno)', async () => {
   L.ctx.SpeechSynthesisUtterance = function (t) { this.text = t; };
   L.ctx.speechSynthesis = { cancel() {}, getVoices: () => [], speak(u) { setTimeout(() => u.onend && u.onend(), 0); } };
   for (const u of ['m', 's', 'l', 'a', 'll']) await L.ev(`sndL(${JSON.stringify(u)})`);
-  assert.ok(pedidos.every(x => !/-largo/.test(x)), pedidos.join(', '));
+  for (const u of ['m', 's', 'l', 'a', 'e', 'i', 'o', 'u']) {
+    const id = 'letras/'+u+'-largo';
+    assert.equal(pedidos.includes('audio/'+id+'.wav'), L.ev('AUDL.has('+JSON.stringify(id)+')'));
+  }
+  assert.ok(pedidos.every(x => x.endsWith('.wav')));
 });
 
 test('el arranque solo precarga archivos de AUDL (sin .mp3 inexistentes)', () => {
   const src = fs.readFileSync(path.join(RAIZ, 'index.html'), 'utf8');
-  assert.ok(src.includes("[...AUDL].forEach(id=>fetch('audio/'+id+'.'+AUDX)"));
+  assert.ok(src.includes("[...AUDL].filter"));
+  assert.ok(src.includes("forEach(id=>fetch('audio/'+id+'.'+AUDX)"));
   assert.ok(!src.includes("['mp3','wav'].forEach"));
+});
+
+test('B1 usa vibrante fuerte al inicio de palabra y distingue las diez sílabas', async () => {
+  const L = cargar(), pedidos = [];
+  L.ctx.Audio = function(src) {
+    pedidos.push(src);
+    this.play = async () => this.onended();
+    this.pause = () => {};
+  };
+  for (const v of 'aeiou') {
+    for (const r of ['r', 'rr']) {
+      const syl = r+v;
+      await L.ev(`say('s:${syl}','${syl}',.7)`);
+      assert.equal(pedidos.pop(), 'audio/silabas/'+syl+'.wav');
+    }
+  }
+  for (const [parts, i, clip] of [[['ra','na'],0,'rra'],[['ca','ra'],1,'ra'],[['pe','rro'],1,'rro'],[['en','re','do'],1,'rre']]) {
+    await L.ev(`playWordSyl(${JSON.stringify(parts)},${i})`);
+    assert.equal(pedidos.pop(), 'audio/silabas/'+clip+'.wav');
+  }
 });

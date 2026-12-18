@@ -7,6 +7,8 @@ Cada fase es un chat independiente. Al terminar una fase: márcala aquí como he
 
 En este análisis **no se ha cambiado código**: solo se añaden este plan y `ESTADO.md`.
 
+**Avance de audio fuera de las fases.** Disponible el estudio privado de grabación y revisión en [studio](studio/README.md). Queda pendiente producir y validar la biblioteca.
+
 ## 1. Diagnóstico
 
 ### A. Sistema y código

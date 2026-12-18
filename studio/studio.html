@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Lectori · Audio Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1180px;padding:24px;background:#f3f5fa;color:#192844;font:16px/1.5 system-ui}
+header,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between}
+h1,h2,p{margin:0 0 12px}h1{font-size:24px}h2{font-size:30px;line-height:1.26;overflow-wrap:anywhere}
+small,label{font-size:14px;color:#405275}input,select,button{padding:10px;border-radius:10px;border:1px solid #c4cfdf;font:inherit;background:white;color:inherit;max-width:100%}
+button{cursor:pointer;font-weight:600}button:hover,button[aria-current=true]{background:#e2eefc;color:#17398e}
+.primary,button.primary:hover{background:#214cad;color:white}button:disabled{opacity:.55;cursor:default}
+main{display:grid;grid-template-columns:32% 1fr;gap:18px}aside,section,fieldset{background:white;border:1px solid #dde4ee;padding:18px;border-radius:18px;min-width:0;margin:0 0 15px}
+fieldset{display:flex;flex-wrap:wrap;gap:10px;align-items:end}label{display:grid;gap:4px}aside label,aside select{width:100%;margin-bottom:8px}
+#list{max-height:62vh;overflow:auto}#list button{width:100%;border:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#status{background:#dcf4ef;color:#10584a;padding:10px 15px;border-radius:12px}#takes article{border-top:1px solid #ddd;padding:14px 0;overflow-wrap:anywhere}
+audio{max-width:100%}.grow{flex:1;min-width:150px}#count{display:block;margin:10px 0}#ipa{font-size:22px}
+@media(max-width:720px){body{padding:10px}main{display:block}#list{max-height:155px}h2{font-size:23px}}
+</style>
+<header><h1>◖))) &nbsp; Lectori · Audio Studio</h1><small id="summary"></small></header>
+<fieldset>
+<label class="grow">Eleven v4 · ID de voz<input id="voice" autocomplete="off"></label>
+<button id="load">Cargar voces</button><select id="voices" aria-label="Voces" hidden></select>
+<label>Velocidad<input type="number" id="speed" min=".7" max="1.2" step=".05" value=".9"></label>
+</fieldset>
+<p role="status" id="status">Abriendo el inventario…</p>
+<main><aside>
+<label>Buscar<input type="search" id="search" placeholder="Palabra o archivo"></label>
+<select id="type" aria-label="Grupo"><option value="">Todos los grupos</option></select>
+<select id="state" aria-label="Estado"><option value="">Todos los estados</option><option>Pendiente</option><option>En revisión</option><option>Aprobado</option><option>Instalado</option></select>
+<small id="count"></small><div id="list"></div>
+</aside>
+<div id="editor"><section>
+<small id="file"></small><h2 id="title"></h2>
+<label>Pronunciación para v4 · sin barras<input id="ipa" placeholder="Lectura natural"></label>
+<p><small>Usa r para la vibrante simple y rr para la múltiple. Revisa cada toma antes de aprobarla.</small></p>
+<div class="line"><button class="primary" id="phon">Generar fonética</button><button id="natural">Generar natural</button>
+<label class="line"><input type="checkbox" id="repeat">Repetir aunque exista</label></div>
+</section>
+<section><strong>Escuchar y elegir</strong><div id="takes"></div>
+<label>Importar una toma WAV o MP3<input type="file" id="upload" accept=".wav,.mp3"></label>
+<small>Las aprobaciones se guardan en privado. Para aplicar la selección usa la orden instalar del estudio.</small></section>
+<section><strong>Lote de pendientes</strong><p>Hasta 10 entradas sin grabación del filtro actual. Usa la sugerencia fonética disponible o el texto natural.</p>
+<div class="line"><button id="batch">Revisar lote</button><button id="stop" disabled>Parar tras esta toma</button></div></section>
+</div></main>
+<script>
+const $=id=>document.getElementById(id)
+let rows, connected, active='audio/silabas/ra.wav', filtered=[], stop=false
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e}
+const state=r=>r.chosen?'Aprobado':r.takes.length?'En revisión':r.original?'Instalado':'Pendiente'
+async function request(path,data){
+ const response=await fetch('/'+path,data?{method:'POST',headers:{'X-Studio':'1'},body:data instanceof File?data:JSON.stringify(data)}:{})
+ if(response.status===413)throw Error('El límite es de 32 MB.')
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error)
+ return result
+}
+async function run(action){
+ document.querySelectorAll('fieldset,main').forEach(e=>e.inert=true)
+ try{await action()}catch(e){$('status').textContent=e.message}
+ finally{document.querySelectorAll('fieldset,main').forEach(e=>e.inert=false)}
+}
+async function refresh(message){
+ const data=await request('catalog')
+ rows=data.rows;connected=data.connected
+ if(!$('type').options[1]){
+  for(const kind of new Set(Object.values(rows).map(r=>r.kind)))$('type').add(new Option(kind,kind))
+  $('voice').value=data.voice
+  const picker=$('voices')
+  picker.add(new Option('Sara Martin - Gentle and Layered',data.defaultVoice))
+  picker.hidden=false
+  $('voice').oninput=()=>{picker.value=$('voice').value.trim()}
+  $('voice').oninput()
+  $('type').value='silaba'
+ }
+ const all=Object.values(rows)
+ $('summary').textContent=all.length+' entradas · '+all.filter(r=>r.chosen).length+' aprobadas · '+all.filter(r=>state(r)==='Pendiente').length+' pendientes'
+ $('status').textContent=message||(connected?'Conexión configurada. Comprueba la voz antes de generar.':'Modo local · Sin clave de ElevenLabs. Puedes escuchar e importar tomas.')
+ $('load').disabled=!connected
+ filter()
+}
+function filter(){
+ const q=$('search').value.toLowerCase()
+ filtered=Object.keys(rows).filter(k=>{
+  const r=rows[k]
+  return (!$('type').value||$('type').value===r.kind)&&(!$('state').value||$('state').value===state(r))&&(r.text+' '+k).toLowerCase().includes(q)
+ })
+ $('count').textContent=filtered.length+' resultados'
+ $('list').replaceChildren()
+ for(const k of filtered){
+  const b=el('button',rows[k].text+' · '+state(rows[k]))
+  b.onclick=()=>select(k);b.dataset.key=k;$('list').append(b)
+ }
+ $('editor').hidden=!filtered.length
+ if(!filtered.includes(active)&&filtered.length)active=filtered[0]
+ select(active)
+}
+function select(k){
+ active=k
+ for(const b of $('list').children)b.setAttribute('aria-current',b.dataset.key===k)
+ const r=rows[k]
+ $('title').textContent=r.text
+ $('file').textContent=k+' · '+state(r)
+ $('ipa').value=r.ipa
+ $('ipa').disabled=!r.ipa&&r.kind!=='palabra'
+ $('phon').disabled=!connected||$('ipa').disabled
+ $('natural').disabled=$('batch').disabled=!connected
+ $('repeat').checked=false
+ $('takes').replaceChildren()
+ function track(src,title,id){
+  const card=el('article',''), audio=document.createElement('audio')
+  audio.controls=true;audio.preload='none';audio.src='/'+src
+  const line=el('div','');line.className='line';line.append(audio)
+  if(id){
+   const b=el('button',r.chosen===id?'Quitar aprobación':'Aprobar')
+   b.onclick=()=>run(async()=>refresh((await request('choose',{name:k,id:r.chosen===id?'':id})).message))
+   line.append(b)
+  }
+  card.append(el('p',title),line);$('takes').append(card)
+ }
+ if(r.original)track(k,'Grabación instalada')
+ for(const t of r.takes)track(t.id+'.wav',(r.chosen===t.id?'✓ ':'')+t.text+(t.voice?' · '+t.voice+' · ×'+t.speed:'')+(t.cost?' · coste informado '+t.cost:''),t.id)
+}
+async function generate(mode){
+ const voice=$('voice').value.trim(), speed=Number($('speed').value)
+ if(!voice||!$('speed').checkValidity()||!speed)throw Error('Indica el ID de voz y una velocidad válida.')
+ const batch=mode==='batch'
+ const names=batch?filtered.filter(k=>state(rows[k])==='Pendiente').slice(0,10):[active]
+ if(!names.length)throw Error('Sin pendientes en el filtro.')
+ const jobs=names.map(name=>({name,voice,speed,ipa:batch?rows[name].ipa:mode==='phon'?$('ipa').value.trim():'',repeat:!batch&&$('repeat').checked}))
+ if(mode==='phon'&&!jobs[0].ipa)throw Error('Escribe la pronunciación.')
+ const texts=jobs.map(j=>j.ipa?'"/'+j.ipa+'/"':j.name==='audio/letras/h.wav'?'Hache. Esta letra no suena.':rows[j.name].text)
+ if(!confirm('Usar créditos de ElevenLabs para '+jobs.length+' tomas ('+texts.join('').length+' caracteres). El coste depende de tu tarifa.\n'+texts.map(t=>t.slice(0,60)).join('\n')))return
+ stop=false
+ const cancel=$('stop')
+ document.body.prepend(cancel);cancel.disabled=false
+ let done=0,message
+ try{
+  for(const job of jobs){
+   if(stop)break
+   $('status').textContent='Generando '+job.name
+   message=(await request('generate',job)).message
+   done++
+  }
+ }finally{
+  cancel.disabled=true;$('batch').after(cancel)
+  await refresh(batch?'Procesadas '+done+' de '+jobs.length:message)
+ }
+}
+$('stop').onclick=()=>{stop=true}
+for(const id of ['search','type','state'])$(id).oninput=filter
+for(const id of ['phon','natural','batch'])$(id).onclick=()=>run(()=>generate(id))
+$('upload').onchange=()=>run(async()=>{
+ const file=$('upload').files[0];$('upload').value=''
+ if(file)await refresh((await request('import/'+active,file)).message)
+})
+$('load').onclick=()=>run(async()=>{
+ const options=$('voices')
+ options.replaceChildren(new Option('Selecciona una voz',''))
+ for(const v of await request('voices',{}))options.add(new Option(v.name,v.id))
+ $('voice').oninput()
+})
+$('voices').onchange=()=>$('voice').value=$('voices').value
+run(()=>refresh())
+</script>
+</html>
