@@ -3,7 +3,7 @@
 Documento vivo. **Cada chat que trabaje en Lectori lo lee al empezar y lo actualiza al terminar**
 (sección «Últimos cambios» arriba del todo, y «Pendiente» / «Problemas conocidos» si cambian).
 
-_Última actualización: 2026-12-18 (versión 3.45, caché lectori-v23)_
+_Última actualización: 2026-12-18 (versión 3.45, caché lectori-v24: arreglos de reproducción de audios)_
 
 ## Resumen
 
@@ -16,6 +16,10 @@ Datos en el dispositivo (`localStorage`, clave `ar2`) y, con sesión de Google, 
 Reglas de trabajo: `CLAUDE.md`. Plan de mejoras por fases: `PLAN-DISENO.md`.
 
 ## Últimos cambios
+
+- **2026-12-18 · Arreglos de reproducción de audios (versión 3.45, caché `lectori-v24`).**
+  - `sw.js`: soporte de peticiones parciales (`Range` / `206 Partial Content`) para `/audio/`, evitando que Safari/iOS rechace los `.wav` en caché.
+  - `index.html`: `say()` ya no veta un audio en `MISS` cuando falla por bloqueo automático o interrupción (`AbortError`/`NotAllowedError`); `stopA()` corta y resuelve limpio tanto `<audio>` como `speechSynthesis`; `speak()` añade un tiempo límite de seguridad para que las actividades nunca se queden bloqueadas si el navegador no dispara `onend`; `itemBuild` usa `audio/silabas/` al construir sílabas; `playWordSyl` usa `audio/letras/` para vocales sueltas; la precarga inicial se hace por tandas de 6 en lugar de 242 a la vez.
 
 - **B1, caché lectori-v22**. Instaladas y aprobadas las 107 de CH, LL, W e inversas. Total de 213 sílabas de 286 y 29 letras. Quedan 60 trabadas y 13 diptongos. Usa la voz Lectori B1 a velocidad 1,0 en el estudio. Selecciónala expresamente porque el valor predeterminado sigue siendo Sara.
 
