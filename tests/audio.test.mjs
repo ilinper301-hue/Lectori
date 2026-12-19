@@ -54,9 +54,10 @@ test('sndL: solo pide las letras largas instaladas, en WAV', async () => {
   L.ctx.setTimeout = setTimeout;
   L.ctx.SpeechSynthesisUtterance = function (t) { this.text = t; };
   L.ctx.speechSynthesis = { cancel() {}, getVoices: () => [], speak(u) { setTimeout(() => u.onend && u.onend(), 0); } };
-  for (const u of ['m', 's', 'l', 'a', 'll']) await L.ev(`sndL(${JSON.stringify(u)})`);
-  for (const u of ['m', 's', 'l', 'a', 'e', 'i', 'o', 'u']) {
-    const id = 'letras/'+u+'-largo';
+  const letras = L.json('[...CONT]');
+  for (const u of letras) await L.ev(`sndL(${JSON.stringify(u)})`);
+  for (const u of letras) {
+    const id = 'letras/'+(u === 'ñ' ? 'ny' : u)+'-largo';
     assert.equal(pedidos.includes('audio/'+id+'.wav'), L.ev('AUDL.has('+JSON.stringify(id)+')'));
   }
   assert.ok(pedidos.every(x => x.endsWith('.wav')));

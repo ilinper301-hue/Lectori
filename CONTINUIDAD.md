@@ -1,9 +1,4 @@
-# Continuidad · audio Lectori
-
-30 letras revisadas e integradas en la app. R suave C, rr, n, ñ C, y, ll reutiliza y. W B y x /ks/. Publicadas anteriormente.
-
-73 sílabas trabadas y diptongos seleccionadas en el estudio. Las 60 trabadas tienen sus WAV aprobados. Los 13 diptongos aprobados incluyen ia, ie, io e iu regeneradas con i vocálica. «gli» usa la variante A construida desde gle + cli. WAV sincronizados desde las elecciones del estudio a audio/silabas. Pendiente ejecutar pruebas e instalar sílabas en la app offline.
-
-Último lote de diptongos aceptado. Continuar con revisión global de sílabas en lotes de 15 si se solicita.
-
-Estudio local fuera del repositorio en ../.lectori-studio.
+# Lectori · Audio
+Inventario completo. 1964 WAV mono de 24 kHz. 30 letras, 286 sílabas, 17 prolongadas, 38 instrucciones, 963 palabras, 315 textos y 315 preguntas. Caché v27.
+Generación automática B1 v4 a velocidad 1 con studio/generar_pendientes.py. Reutiliza tomas y frases iguales. Estudio en ../.lectori-studio. No requiere aprobación individual. La selección automática no implica revisión auditiva.
+H muda con vocales B1. Gli A y diptongos corregidos integrados.
