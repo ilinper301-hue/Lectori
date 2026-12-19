@@ -6,6 +6,10 @@ Responder en español, breve y con ahorro de tokens. Consultar solo los fragment
 
 [Lectori en GitHub Pages](https://ilinper301-hue.github.io/Lectori/) se publica desde main de ilinper301-hue/Lectori. Último cambio funcional confirmado en Pages, a66e3a5, caché lectori-v29. El último aviso fue que la ñ sonaba como w. Se corrigió y publicó. Falta la escucha del usuario en la app actualizada.
 
+## Aprendizaje adaptativo · 3.47
+
+Rama `aprendizaje-adaptativo`, basada en `3b07bf0`. Caché `lectori-v30`. Pendiente de publicación. La sesión diaria complementa «Aprender», que conserva el avance de nivel. En `index.html`, ajustar intervalos en `INT`, criterios en `observe` y selección en `dailyPick`. Ver `tests/adaptativo.test.mjs` y `tests/humo.py`. Comprobar la duración con niños a distintos niveles antes de ajustar el número de pasos. Sin cambios en audios ni ElevenLabs.
+
 ## Qué queda
 
 Cero audios pendientes de generar. Hay 1.964 WAV mono a 24 kHz en audio/ y registrados en AUDL de index.html. Son 30 letras y dígrafos, 17 prolongadas, 286 sílabas, 38 instrucciones, 963 palabras, 315 textos y 315 preguntas.

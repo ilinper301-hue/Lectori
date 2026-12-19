@@ -3,19 +3,25 @@
 Documento vivo. **Cada chat que trabaje en Lectori lo lee al empezar y lo actualiza al terminar**
 (sección «Últimos cambios» arriba del todo, y «Pendiente» / «Problemas conocidos» si cambian).
 
-_Última actualización: 2026-12-19 (versión 3.46, caché lectori-v27)_
+_Versión de trabajo 3.47 · caché lectori-v30_
 
 ## Resumen
 
 App (PWA) para aprender a leer con método fonético-sintético: 45 niveles (29 letras + 16 de inversas, trabadas,
 diptongos y diéresis), con sílabas, palabras, frases y lecturas decodificables, repaso espaciado y zona del tutor con PIN.
-Un solo `index.html` (versión 3.46), sin compilación. Publicada con GitHub Pages desde `main`:
+Un solo `index.html` (versión 3.47), sin compilación. Publicada con GitHub Pages desde `main`:
 https://ilinper301-hue.github.io/Lectori/ (el repositorio se llama `Lectori`, con mayúscula).
 Datos en el dispositivo (`localStorage`, clave `ar2` y variantes por cuenta) y, con sesión de Google, en Firebase
 (proyecto `mis-apps-educativas`, colección `lectori`; reglas en el repositorio de Tabula).
 Reglas de trabajo: `CLAUDE.md`. Plan de mejoras por fases: `PLAN-DISENO.md`.
 
 ## Últimos cambios
+
+### 3.47 · Repaso, refuerzo y sesión diaria
+
+- Se conservan las cajas y confirmaciones. Cada perfil añade `learn` (intentos, errores, ayudas, aciertos autónomos, días con aciertos autónomos desde el último fallo o ayuda y tiempo medio), `focus` (dos ejercicios con errores entre los cinco últimos, comprobación en dos días posteriores) y `today` (pasos del día local). Se incluyen en copias, sincronización y reinicio.
+- Una sola subida de caja por día de práctica autónoma. Los errores reinician el intervalo y las ayudas lo acortan. Las recomendaciones aparecen en Progreso. Son observaciones de los ejercicios.
+- La tarjeta usa hasta 20 pasos (7 repasos, 6 refuerzos, 4 novedades, 3 fáciles). Se adapta al historial y al último resultado. Con pocas vocales se acorta. La duración es orientativa. No sustituye a los subniveles ni cambia el límite del tutor.
 
 ### 3.46 · 19 dic 2026
 
@@ -271,7 +277,7 @@ Cada cuenta y el modo local tienen perfiles y copias separados. Los datos antigu
 ## Cómo probar
 
 - `node --test tests/*.test.mjs` (~25 s): contenido, datos, homófonas, audio, sincronización, copias, Lee y toca, tableta, datos del alumno,
-  revisión de datos y fase 5b. 139 pasan, 0 `todo`.
-- `python3 tests/humo.py` (~90 s; `--rapido` para solo 390×844 claro): recorrido completo en el navegador sin ventana.
+  revisión de datos, fase 5b y aprendizaje adaptativo.
+- `python3 tests/humo.py` (~90 s; `--rapido` para solo 390×844 claro): incluye recarga y fin de sesión. Para usar Chromium del sistema, definir `HUMO_CHROMIUM=/usr/bin/chromium`.
 - Detalle en `CLAUDE.md` («Cómo probar»). A mano: `python3 -m http.server` en la carpeta y abrir en el navegador.
 - Al publicar cambios de la app: subir `const C='lectori-vN'` en `sw.js` y `VER` en `index.html`.
