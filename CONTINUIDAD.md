@@ -8,7 +8,7 @@ Responder en español, breve y con ahorro de tokens. Consultar solo los fragment
 
 ## Aprendizaje adaptativo · 3.47
 
-Rama `aprendizaje-adaptativo`, basada en `3b07bf0`. Caché `lectori-v30`. Pendiente de publicación. La sesión diaria complementa «Aprender», que conserva el avance de nivel. En `index.html`, ajustar intervalos en `INT`, criterios en `observe` y selección en `dailyPick`. Ver `tests/adaptativo.test.mjs` y `tests/humo.py`. Comprobar la duración con niños a distintos niveles antes de ajustar el número de pasos. Sin cambios en audios ni ElevenLabs.
+Rama `aprendizaje-adaptativo`, basada en `3b07bf0`. Caché `lectori-v30`. La sesión diaria complementa «Aprender», que conserva el avance de nivel. En `index.html`, ajustar intervalos en `INT`, criterios en `observe` y selección en `dailyPick`. Ver `tests/adaptativo.test.mjs` y `tests/humo.py`. Comprobar la duración con niños a distintos niveles antes de ajustar el número de pasos. Sin cambios en audios ni ElevenLabs.
 
 ## Qué queda
 
