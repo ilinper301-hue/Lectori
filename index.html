@@ -1361,8 +1361,32 @@ const snd=u=>say('l:'+(u=='ü'?'u':'áéíóú'.includes(u)?'aeiou'['áéíóú'
 const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,'').trim();
 /* Fase 5b (H6): si lo guardado no se puede leer, se guarda tal cual aparte (lectori.ar2.roto y una copia automática) antes de
    escribir nada encima; hasta que quede a salvo en algún sitio, no se sobrescribe ar2. Aviso en la zona del tutor (rawWarn) */
-let P,RAWBAD='',RAWOK=1;{let t=null;try{t=localStorage.getItem('ar2');P=JSON.parse(t)}catch(e){P=null}
- if(t&&(!P||!P.ps)){RAWBAD=t;RAWOK=0;try{localStorage.setItem('lectori.ar2.roto',t);RAWOK=1}catch(e){}}}
+/* El espacio se fija al abrir. Una operación pendiente nunca cambia de destino.
+   Conservamos las claves antiguas para su titular original (o para uso local). */
+const ACTIVE='lectori.active', ORIGINAL='lectori.original';
+const originalUid=localStorage.getItem(ORIGINAL)??localStorage.getItem('lectori.sync.uid')??'';
+const activeUid=localStorage.getItem(ACTIVE)??originalUid;
+const accountKey=k=>activeUid===originalUid?k:k+':'+(activeUid?'uid:'+activeUid:'local');
+let switching=false;
+function reloadAccount(){
+ switching=true;FBU=null;clearTimeout(SYNC.t);
+ document.body.replaceChildren();location.reload()
+}
+function authChanged(user){
+ if(switching)return;
+ const uid=user?.uid||'';
+ if(uid!==activeUid){
+  try{
+   localStorage.setItem(ORIGINAL,originalUid);
+   localStorage.setItem(ACTIVE,uid)
+  }catch(e){FBU=null;SYNC.err='No se pudo cambiar de cuenta. Revise el almacenamiento del navegador.';accRefresh();return}
+  return reloadAccount()
+ }
+ FBU=user;if(user)syncNow().catch(()=>{});accRefresh()
+}
+try{addEventListener('storage',e=>{if(e.key===ACTIVE&&e.newValue!==activeUid)reloadAccount()})}catch(e){}
+let P,RAWBAD='',RAWOK=1;{let t=null;try{t=localStorage.getItem(accountKey('ar2'));P=JSON.parse(t)}catch(e){P=null}
+ if(t&&(!P||!P.ps)){RAWBAD=t;RAWOK=0;try{localStorage.setItem(accountKey('lectori.ar2.roto'),t);RAWOK=1}catch(e){}}}
 if(!P||!P.ps)P={ps:[],c:-1,ov:2};
 /* v3.7: pasa los niveles guardados con el orden antiguo al nuevo. Se coloca al alumno en la primera letra del orden nuevo que no había superado */
 function migLv(L){if(typeof L!='number'||L<0||L>=ORD0.length)return L;const dn=new Set(ORD0.slice(0,L)),j=ORDER.findIndex(u=>!dn.has(u));return j<0?ORDER.length:j}
@@ -1376,7 +1400,7 @@ function setRol(r,back){P.rol=r;save();if(back)return panel(2);if(!P.ob&&!P.ps.l
 function noDoc(){AD=1;draw(BACK+`<div class="stage"><h2>Perfil Docente</h2><p>La velocidad lectora, la evaluación, las notas y los informes solo están disponibles en el Perfil Docente.</p><div class="row"><button class="btn" onclick="panel(2)">Cambiar de perfil</button></div></div>`)}
 /* Si el almacenamiento del navegador se llena (lo comparten todas las apps de esta dirección), SVE guarda cuándo empezó a fallar: aviso en la zona del tutor y punto en Inicio */
 let SVE=0;
-const saveRaw=()=>{if(!RAWOK)return false;try{localStorage.setItem('ar2',JSON.stringify(P));SVE=0;return true}catch(e){SVE=SVE||Date.now();return false}};
+const saveRaw=()=>{if(!RAWOK)return false;try{localStorage.setItem(accountKey('ar2'),JSON.stringify(P));SVE=0;return true}catch(e){SVE=SVE||Date.now();return false}};
 const save=()=>{try{const q=P.c>=0&&P.ps[P.c];if(q){q.mt=Date.now()}P.gmt=Date.now()}catch(e){}saveRaw();try{syncSoon()}catch(e){}};
 const pr=()=>P.c===-2&&DOC()?mdP():P.ps[P.c];
 // Repaso espaciado: caja 0-5; intervalos: ya, 10 min, 1 día, 3 días, 7 días, 14 días
@@ -1418,8 +1442,8 @@ const star=()=>{pr().st++;const D=(pr().d=pr().d||{}),k=key();(D[k]=D[k]||{t:0,s
 
 /* Tabletas en clase (fase 4, D5 = c): ajuste de este dispositivo lectori.tb = 'a' libre (por defecto), 's' compartida (rejilla al abrir y al terminar),
    'f' fijada a un alumno (lectori.tbf = id; abre directa en su perfil). En 's' y 'f', cambiar de perfil pide el PIN. */
-const TBM=()=>{try{const v=localStorage.getItem('lectori.tb');return v=='f'||v=='s'?v:'a'}catch(e){return 'a'}};
-const TBF=()=>{try{return localStorage.getItem('lectori.tbf')||''}catch(e){return ''}};
+const TBM=()=>{try{const v=localStorage.getItem(accountKey('lectori.tb'));return v=='f'||v=='s'?v:'a'}catch(e){return 'a'}};
+const TBF=()=>{try{return localStorage.getItem(accountKey('lectori.tbf'))||''}catch(e){return ''}};
 const tbN=p=>{const q=P.ps.find(x=>x.id&&x.id==TBF());return TBM()=='f'&&q?q.n:p.md?'un alumno':p.n};
 const clsOK=p=>!!p&&!p.md&&P.ps.filter(x=>!x.md).length>1;
 function tbGo(){const m=TBM();if(m=='s')return profiles(1);if(m=='f'){const i=P.ps.findIndex(x=>x.id&&x.id==TBF());if(i>=0){if(P.c!=i){P.c=i;UNL=0}return home()}}if(pr())home();else profiles()}
@@ -1429,7 +1453,7 @@ function profiles(ok){if(!ok&&TBM()!='a'&&pr())return needPin(()=>profiles(1),'P
 let ADDT=0;
 function addScr(t){ADDT=t?1:0;T++;GRIDV=0;hdr();try{document.querySelector('header').classList.remove('sub')}catch(e){}
  app.innerHTML=`<div class="stage"><h2>${P.ps.length?'Nuevo alumno':'¿Quién va a leer?'}</h2><p style="margin:14px 0 6px"><small>Su animalito</small></p>${(NUEVOAV=avLibre(),avPicker(NUEVOAV,'selNav'))}<div class="row"><input id="nm" maxlength="20" placeholder="Nombre del niño o niña" aria-label="Nombre"><button class="btn" onclick="addP()">Crear perfil</button></div>${P.ps.length?`<div class="row"><button class="btn alt sm" onclick="${t?'panel(1)':'profiles(1)'}">Volver</button></div>`:''}</div>`}
-function pick(i){const a=pr();if(a)SESS[a.id||P.c]={s:sess,m:more};const b=P.ps[i],o=(b&&SESS[b.id||i])||{s:0,m:0};sess=o.s;more=o.m;P.c=i;UNL=0;GRIDV=0;try{if(TBM()=='f'&&b&&b.id)localStorage.setItem('lectori.tbf',b.id)}catch(e){}save();home()}
+function pick(i){const a=pr();if(a)SESS[a.id||P.c]={s:sess,m:more};const b=P.ps[i],o=(b&&SESS[b.id||i])||{s:0,m:0};sess=o.s;more=o.m;P.c=i;UNL=0;GRIDV=0;try{if(TBM()=='f'&&b&&b.id)localStorage.setItem(accountKey('lectori.tbf'),b.id)}catch(e){}save();home()}
 /* ---- Modo Docente (v3.0): perfil virtual (P.md, P.c=-2) para practicar con toda la clase: todo desbloqueado, elige nivel y actividad ---- */
 const mdP=()=>P.md=P.md||{n:'Modo Docente',md:1,lv:0,st:0,lim:0,tz:'2',rm:'t',only:0,s:{},d:{},rd:{}};
 function pickMd(){needPin(()=>{P.c=-2;save();home()},'Para entrar en el Modo Docente')}
@@ -1482,7 +1506,7 @@ ${LH('Sistema')}${LS(lsRow()+RW({i:'info',t:'Versión',v:VER})+RW({i:'refresh',t
  draw(head+svWarn()+rawWarn()+dupWarn()+`<div class="tzb${PT==0?' pg':''}">${b}</div>`)}
 function setLv(){const p=pr();p.lv=+document.getElementById('lvs').value;p.lz=Date.now();delete p.pg;delete p.al;save();hdr();panel()}
 function renP(){if(pr()&&pr().md)return;const n=document.getElementById('rn').value.replace(/[<>&"'`]/g,'').trim();if(!n)return;pr().n=n;save();hdr();fb('Nombre cambiado','ok')}
-function expo(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,d:new Date().toISOString(),P:{...P,pin:undefined}})],{type:'application/json'}));a.download='copia-aprende-a-leer.json';a.click();try{localStorage.setItem('arbk',Date.now())}catch(e){}fb('Copia guardada en Descargas. Guárdela en un sitio seguro.','ok')}
+function expo(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({v:1,d:new Date().toISOString(),P:{...P,pin:undefined}})],{type:'application/json'}));a.download='copia-aprende-a-leer.json';a.click();try{localStorage.setItem(accountKey('arbk'),Date.now())}catch(e){}fb('Copia guardada en Descargas. Guárdela en un sitio seguro.','ok')}
 let pend=null;
 const iv=(x,a=0,b=1e9)=>Math.max(a,Math.min(b,x|0)),ia=a=>(Array.isArray(a)?a:[]).slice(0,10).map(x=>x|0);
 /* Fase 5: subniveles de la historia de niveles (hx) y tipos de pregunta inferenciales (cn); ver hxGet y cqRec */
@@ -1531,7 +1555,7 @@ const upP=o=>{const c=Object.assign({},o);delete c.nt;return c};
 const pkey=o=>{const c=cleanP(o);delete c.mt;delete c.nt;return stab(c)};
 /* Copias automáticas en este dispositivo (IndexedDB «lectori», almacén «bk»; las BKN últimas). Si no hay IndexedDB, se guardan en memoria mientras la app siga abierta */
 const BKN=5,BKM=[];let BKDB=null,BKT=0;
-function bkDb(){if(!BKDB)BKDB=new Promise((ok,ko)=>{try{const r=indexedDB.open('lectori',1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('bk',{keyPath:'t'})}catch(e){}};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}).catch(e=>{BKDB=null;throw e});return BKDB}
+function bkDb(){if(!BKDB)BKDB=new Promise((ok,ko)=>{try{const r=indexedDB.open(accountKey('lectori'),1);r.onupgradeneeded=()=>{try{r.result.createObjectStore('bk',{keyPath:'t'})}catch(e){}};r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)}catch(e){ko(e)}}).catch(e=>{BKDB=null;throw e});return BKDB}
 const idbQ=(db,m,f)=>new Promise((ok,ko)=>{const tx=db.transaction('bk',m),q=f(tx.objectStore('bk'));tx.oncomplete=()=>ok(q&&q.result);tx.onerror=tx.onabort=()=>ko(tx.error)});
 async function bkList(){let a=[];try{a=await idbQ(await bkDb(),'readonly',s=>s.getAll())||[]}catch(e){}return[...a,...BKM].sort((x,y)=>y.t-x.t)}
 /* Guarda una copia de `data` (por defecto, todo lo de este dispositivo). La foto se toma al momento, antes de cualquier espera. Devuelve true si quedó guardada en el dispositivo */
@@ -1550,8 +1574,8 @@ function bkFail(go){BKF=go;AD=1;draw(BK+`<div class="stage" style="text-align:le
 <button class="big" onclick="sure(this.querySelector('b'),()=>{const f=BKF;BKF=null;if(f)f()})"><i class="mi">${ic('refresh',26)}</i><div><b>Seguir</b><span>Continúa con lo que había pedido, sin copia automática.</span></div></button></div></div>`)}
 /* H6: descarga el texto que no se pudo leer (para recuperarlo después) */
 function rawDl(t){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/plain'}));a.download='lectori-datos-danados-'+key()+'.txt';a.click();fb('Archivo guardado en Descargas','ok')}catch(e){fb('No se pudo guardar el archivo','no')}}
-const rawGet=()=>{try{return RAWBAD||localStorage.getItem('lectori.ar2.roto')||''}catch(e){return RAWBAD}};
-function rawDel(){RAWBAD='';try{localStorage.removeItem('lectori.ar2.roto')}catch(e){}panel()}
+const rawGet=()=>{try{return RAWBAD||localStorage.getItem(accountKey('lectori.ar2.roto'))||''}catch(e){return RAWBAD}};
+function rawDel(){RAWBAD='';try{localStorage.removeItem(accountKey('lectori.ar2.roto'))}catch(e){}panel()}
 function rawWarn(){return rawGet()?`<div class="pg-bk" role="alert" style="border-left-color:var(--no)!important"><span class="ib" style="color:var(--no)">${ic('x',20)}</span><div style="flex:1;min-width:0"><b>Los datos guardados estaban dañados</b><small>Al abrir no se pudieron leer y se han guardado aparte (también en Copias automáticas). Descárguelos antes de quitar el aviso.</small></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm" onclick="rawDl(rawGet())">Descargar</button><button class="btn alt sm" onclick="sure(this,rawDel)">Quitar aviso</button></div></div>`:''}
 /* Lee una copia (texto JSON) y deja elegir qué hacer con ella */
 let PSRC='';
@@ -1565,9 +1589,9 @@ function impScr(){if(!pend)return panel(2);AD=1;const ps=pend,ids=new Set(P.ps.m
 async function applyImp(m,f){if(!pend)return;
  if(!f){const ok=await bkAuto(m=='rep'?'Antes de sustituir todo por una copia':'Antes de añadir una copia');if(!ok&&typeof indexedDB!='undefined')return bkFail(()=>applyImp(m,1))}
  const ps=pend,now=Date.now();pend=null;
- if(m=='rep'){const keep=new Set(ps.map(q=>q.id)),del=Object.assign({},P.del);P.ps.forEach(q=>{if(q.id&&!keep.has(q.id))del[q.id]=now});let ac=0;try{ac=!!localStorage.getItem('lectori.sync.uid')}catch(e){}/* H7: con cuenta, marcados como reiniciados para que al sincronizar gane la copia entera */ps.forEach(q=>{q.mt=now;if(ac)q.rz=now;delete del[q.id]});P={ps,c:0,rol:P.rol,pin:P.pin,md:P.md,ov:2,ob:P.ob,del,gmt:P.gmt}}
+ if(m=='rep'){const keep=new Set(ps.map(q=>q.id)),del=Object.assign({},P.del);P.ps.forEach(q=>{if(q.id&&!keep.has(q.id))del[q.id]=now});let ac=0;try{ac=!!localStorage.getItem(accountKey('lectori.sync.uid'))}catch(e){}/* H7: con cuenta, marcados como reiniciados para que al sincronizar gane la copia entera */ps.forEach(q=>{q.mt=now;if(ac)q.rz=now;delete del[q.id]});P={ps,c:0,rol:P.rol,pin:P.pin,md:P.md,ov:2,ob:P.ob,del,gmt:P.gmt}}
  else{const cid=P.c>=0&&P.ps[P.c]?P.ps[P.c].id:null;ps.forEach(q=>{const l=P.ps.find(x=>x.id===q.id),o=l?mergeP(l,q):q;o.mt=now;if(P.del)delete P.del[q.id];setLocal(q.id,o)});if(cid)P.c=P.ps.findIndex(q=>q.id===cid);else if(P.c===-1&&P.ps.length)P.c=0}
- save();try{localStorage.setItem('arbk',Date.now())}catch(e){}home()}
+ save();try{localStorage.setItem(accountKey('arbk'),Date.now())}catch(e){}home()}
 /* Espacio usado en el almacenamiento del navegador (unos 5 MB para todas las apps de esta dirección) */
 const LSK=k=>/^(ar2|arth|arv|arbk|ari|arm)$/.test(k)||k.startsWith('lectori.'),LSMAX=5242880;
 function lsUse(){let me=0,all=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),n=k.length+(localStorage.getItem(k)||'').length;all+=n;if(LSK(k))me+=n}}catch(e){}return{me,all}}
@@ -1910,7 +1934,7 @@ ${R.length?R.map(({l,i,x})=>{const t=x.t||{},dd=hxDays(x),hp=HXS.some(k=>(t[k]||
  return `<div class="au" style="grid-template-columns:1fr auto"><span><b>${i+1}. ${esc(l.x?l.u:l.g)}</b><br><small>${x.d?'Superado el '+dm(x.d)+(dd!=null?' · '+(dd==0?'el mismo día':dd+(dd==1?' día':' días')):''):x.b?'Empezado el '+dm(x.b)+' · en curso':''}${ts?' · '+ts:''}</small></span><span style="text-align:right;font-size:.8rem">${[hp?'<b style="color:var(--help)">Con ayuda</b>':'',rb?'Listón rebajado: '+x.r.map(sc).join(', '):'',sk?'Saltado por el tutor: '+x.k.map(sc).join(', '):''].filter(Boolean).join('<br>')}</span></div>`}).join(''):'<p>Aún no hay historia: se empieza a guardar a partir de ahora, al avanzar de nivel.</p>'}</div>`)}
 function pracW(k){AD=2;let n=0;const all=sylsTo(pr().lv),nx=()=>{if(n++>=4){panel(0);return}ORDER.includes(k)?itemChoose(pr().lv,nx,k):itemSylChoose([k],all,nx)};nx()}
 /* Versión, instrucciones habladas, palabras frecuentes, notas, aula e informe */
-const VER='3.45 · 18 dic 2026';
+const VER='3.46 · 19 dic 2026';
 function acc1(ok){const p=pr();if(!p)return;const D=(p.d=p.d||{}),k=key(),r=D[k]=D[k]||{t:0,s:0};r.a=(r.a||0)+1;if(ok)r.o=(r.o||0)+1}
 function accDays(p,n){return[...Array(n)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-(n-1-i));const r=(p.d||{})[key(x)]||{},a=r.a||0,o=r.o||0;return{d:x.getDate(),a,o,p:a>=5?Math.round(o/a*100):null}})}
 function accSum(D){const w=arr=>{const a=arr.reduce((s,d)=>s+d.a,0),o=arr.reduce((s,d)=>s+d.o,0);return a>=10?Math.round(o/a*100):null};return{cur:w(D.slice(7)),prev:w(D.slice(0,7))}}
@@ -1931,9 +1955,9 @@ function setRm(){pr().rm=document.getElementById('rm').value;save();panel(1);fb(
 function limAll(){const v=pr().lim==null?15:pr().lim,L=P.ps.filter(x=>!x.md);L.forEach(x=>{x.lim=v;x.e=0;x.mt=Date.now()});save();panel(1);fb('Puesto en '+L.length+' alumnos','ok')}
 function ftAll(){const v=pr().ft=='l'?'l':'i',L=P.ps.filter(x=>!x.md);L.forEach(x=>{x.ft=v;x.mt=Date.now()});save();panel(1);fb('Puesto en '+L.length+' alumnos','ok')}
 function setThm(){setTheme(document.getElementById('thm').value=='dark'?'dark':'light');fb('Guardado','ok')}
-function setTb(){const v=document.getElementById('tb').value,p=pr();try{if(v=='f'&&p&&!p.md){if(!p.id){p.id=nid();save()}localStorage.setItem('lectori.tbf',p.id);localStorage.setItem('lectori.tb','f')}else if(v=='s')localStorage.setItem('lectori.tb','s');else localStorage.removeItem('lectori.tb')}catch(e){}panel(1);fb('Guardado','ok')}
+function setTb(){const v=document.getElementById('tb').value,p=pr();try{if(v=='f'&&p&&!p.md){if(!p.id){p.id=nid();save()}localStorage.setItem(accountKey('lectori.tbf'),p.id);localStorage.setItem(accountKey('lectori.tb'),'f')}else if(v=='s')localStorage.setItem(accountKey('lectori.tb'),'s');else localStorage.removeItem(accountKey('lectori.tb'))}catch(e){}panel(1);fb('Guardado','ok')}
 function rmAll(){const v=pr().rm||'t',L=P.ps.filter(x=>!x.md);L.forEach(x=>{x.rm=v;x.mt=Date.now()});save();panel(1);fb('Puesto en '+L.length+' alumnos','ok')}
-const bkAge=()=>{try{const t=+localStorage.getItem('arbk');return t?Math.floor((Date.now()-t)/864e5):null}catch(e){return null}};
+const bkAge=()=>{try{const t=+localStorage.getItem(accountKey('arbk'));return t?Math.floor((Date.now()-t)/864e5):null}catch(e){return null}};
 const bkDue=()=>{const a=bkAge();return a===null?P.ps.some(x=>x.st>0||x.lv>0):a>=14};
 const bkTxt=()=>{const a=bkAge();return a===null?'Aún no hay copias guardadas desde este móvil.':'Última copia: '+(a==0?'hoy':'hace '+a+(a==1?' día':' días'))};
 function bkBanner(){if(!bkDue())return'';const a=bkAge();return `<div class="pg-bk"><span class="ib">${ic('download',20)}</span><div style="flex:1;min-width:0"><b>${a===null?'Aún no hay copia de seguridad':'Hace '+a+' días sin copia de seguridad'}</b><small>El progreso se guarda solo en este móvil.</small></div><button class="btn sm" onclick="bkNow()">Guardar en Drive</button></div>`}
@@ -1941,7 +1965,7 @@ function bkBanner(){if(!bkDue())return'';const a=bkAge();return `<div class="pg-
 async function shareBk(){const name='lectori-copia-'+key()+'.json',txt=JSON.stringify({v:1,d:new Date().toISOString(),P:{...P,pin:undefined}});let f=null;
  try{f=new File([txt],name,{type:'application/json'});if(!(navigator.canShare&&navigator.canShare({files:[f]})))f=new File([txt],name,{type:'text/plain'})}catch(e){f=null}
  if(f&&navigator.share&&navigator.canShare&&navigator.canShare({files:[f]})){
-  try{await navigator.share({files:[f],title:'Copia de seguridad de Lectori'});try{localStorage.setItem('arbk',Date.now())}catch(e){}panel();fb('Copia enviada. Compruebe en Drive que se ha guardado.','ok')}
+  try{await navigator.share({files:[f],title:'Copia de seguridad de Lectori'});try{localStorage.setItem(accountKey('arbk'),Date.now())}catch(e){}panel();fb('Copia enviada. Compruebe en Drive que se ha guardado.','ok')}
   catch(e){if(e&&e.name=='AbortError')return;expo();fb('No se pudo compartir; la copia se ha descargado.','no')}}
  else{expo();fb('Este navegador no permite compartir; la copia se ha descargado.','no')}}
 function bkNow(){shareBk()}
@@ -1949,9 +1973,9 @@ function wrec(w,ok){const p=pr();if(!p)return;const E=p.er=p.er||{},k='w:'+w,r=E
 async function chkVer(){fb('Comprobando…');try{const r=await fetch(location.pathname,{cache:'no-store'}),t=await r.text(),m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER)fb('Hay una versión nueva ('+m[1]+'). Pulse «Actualizar ahora».');else fb('Tiene la última versión.','ok')}catch(e){fb('No se pudo comprobar. ¿Hay conexión a internet?','no')}}
 async function updNow(){try{for(const k of await caches.keys())await caches.delete(k);for(const g of await navigator.serviceWorker.getRegistrations())await g.unregister()}catch(e){}location.reload()}
 const gIn=()=>{try{return localStorage.getItem('arm')||'s'}catch(e){return 's'}};
-function setIn(){try{localStorage.setItem('arm',document.getElementById('ins').value);localStorage.removeItem('ari')}catch(e){}fb('Guardado','ok')}
-function inst(k,t){const m=gIn();if(m=='n')return Promise.resolve();let c={};try{c=JSON.parse(localStorage.getItem('ari')||'{}')}catch(e){}
- if(m=='s'&&(c[k]||0)>=3)return Promise.resolve();c[k]=(c[k]||0)+1;try{localStorage.setItem('ari',JSON.stringify(c))}catch(e){}return say('i:'+k,t,.85)}
+function setIn(){try{localStorage.setItem('arm',document.getElementById('ins').value);localStorage.removeItem(accountKey('ari'))}catch(e){}fb('Guardado','ok')}
+function inst(k,t){const m=gIn();if(m=='n')return Promise.resolve();let c={};try{c=JSON.parse(localStorage.getItem(accountKey('ari'))||'{}')}catch(e){}
+ if(m=='s'&&(c[k]||0)>=3)return Promise.resolve();c[k]=(c[k]||0)+1;try{localStorage.setItem(accountKey('ari'),JSON.stringify(c))}catch(e){}return say('i:'+k,t,.85)}
 const HF='el la lo le los las un una mi mis me no nos se si su sus sin en es son de del dos por para pero te tu tan tres y yo ya muy que con como esto este esta eso ese hay fue ser más'.split(' ');
 const HFL=HF.map(w=>({w,l:Math.max(...w.match(/ll|ch|rr|[a-zñüáéíóú]/g).map(u=>ORDER.indexOf(u)))}));
 const hfAv=p=>HFL.filter(x=>x.l<=p.lv),hfOk=p=>hfAv(p).filter(x=>((p.hf||{})[x.w]||0)>=3).length;
@@ -2104,13 +2128,13 @@ const aic=(k,z=56)=>AIC[k]?`<img src="${AIC[k]}" alt="" width="${z}" height="${z
 const GLG='<svg class="glogo" width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
 const FBV='10.12.2',FB_COL='lectori',FB_CFG={apiKey:'AIzaSyC00dEFMyJ48KM--iClXSFUbbMtoHV3ejc',authDomain:'mis-apps-educativas.firebaseapp.com',projectId:'mis-apps-educativas',storageBucket:'mis-apps-educativas.firebasestorage.app',messagingSenderId:'98830326152',appId:'1:98830326152:web:bd3ff75a1f83ac5fd2c23d'};
 const fbCfg=()=>{if(FB_CFG)return FB_CFG;try{return JSON.parse(localStorage.getItem('lectori.fb')||'null')}catch(e){return null}};
-let FB=null,FBU=null,SYNC={busy:false,last:+(localStorage.getItem('lectori.sync.t')||0),err:'',t:null};
+let FB=null,FBU=null,SYNC={busy:false,last:+(localStorage.getItem(accountKey('lectori.sync.t'))||0),err:'',t:null};
 function parseCfg(t){const g=k=>{const m=new RegExp(k+"\\s*[:=]\\s*[\"']([^\"']+)[\"']").exec(t);return m?m[1]:''};const c={apiKey:g('apiKey'),authDomain:g('authDomain'),projectId:g('projectId'),appId:g('appId')};return c.apiKey&&c.projectId&&c.appId?c:null}
 function fbLoad(){if(window.firebase&&firebase.firestore)return Promise.resolve();const ld=f=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=`https://www.gstatic.com/firebasejs/${FBV}/${f}`;x.onload=ok;x.onerror=()=>ko(Error('No se pudo cargar Firebase (¿sin conexión?)'));document.head.appendChild(x)});return ld('firebase-app-compat.js').then(()=>Promise.all([ld('firebase-auth-compat.js'),ld('firebase-firestore-compat.js')]))}
 async function fbInit(){const c=fbCfg();if(!c)throw Error('Falta la configuración del proyecto');await fbLoad();if(!FB){if(!firebase.apps.length)firebase.initializeApp(c);FB={auth:firebase.auth(),db:firebase.firestore()};
- FB.auth.onAuthStateChanged(u=>{FBU=u;if(u)syncNow().catch(()=>{});accRefresh()});try{await FB.auth.getRedirectResult()}catch(e){SYNC.err=fbErr(e)}}return FB}
-async function fbLogin(){SYNC.err='';try{const f=await fbInit(),pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});try{await f.auth.signInWithPopup(pv)}catch(e){if(/popup|operation-not-supported/.test(e.code||''))await f.auth.signInWithRedirect(pv);else throw e}}catch(e){SYNC.err=fbErr(e);accRefresh()}}
-async function fbLogout(){try{if(FB)await FB.auth.signOut()}catch(e){}FBU=null;try{localStorage.removeItem('lectori.sync.uid')}catch(e){}accRefresh()}
+ FB.auth.onAuthStateChanged(authChanged);try{await FB.auth.getRedirectResult();localStorage.removeItem('lectori.redirect')}catch(e){SYNC.err=fbErr(e)}}return FB}
+async function fbLogin(){SYNC.err='';try{const f=await fbInit(),pv=new firebase.auth.GoogleAuthProvider();pv.setCustomParameters({prompt:'select_account'});try{await f.auth.signInWithPopup(pv)}catch(e){if(/popup|operation-not-supported/.test(e.code||''))localStorage.setItem('lectori.redirect','1'),await f.auth.signInWithRedirect(pv);else throw e}}catch(e){SYNC.err=fbErr(e);accRefresh()}}
+async function fbLogout(){try{await FB.auth.signOut();authChanged(null)}catch(e){SYNC.err=fbErr(e);accRefresh()}}
 const fbErr=e=>{const c=e&&e.code||'';return c.includes('unauthorized-domain')?'Este dominio no está autorizado en Firebase (Authentication › Configuración › Dominios autorizados).':c.includes('permission-denied')?'Firebase rechaza el acceso: revise las reglas de Firestore (ver la ayuda de abajo).':c.includes('popup-closed')||c.includes('cancelled-popup')?'Se cerró la ventana de Google antes de terminar.':c.includes('network')?'Sin conexión. Se sincronizará cuando vuelva internet.':(e&&e.message)||'Error desconocido'};
 const metaOf=()=>({rol:P.rol||'',pin:P.pin||'',ob:P.ob||0,md:P.md?{lv:P.md.lv|0,only:P.md.only?1:0,tz:P.md.tz||'2',rm:P.md.rm||'t',ft:P.md.ft||'i'}:null,gmt:P.gmt||0,del:P.del||{}});
 const isBlank=()=>!P.ps.length||P.ps.every(q=>!q.st&&!q.lv&&!Object.keys(q.s||{}).length);
@@ -2120,11 +2144,12 @@ function applyMeta(m){if(m.rol==='doc'||m.rol==='fam')P.rol=m.rol;if(typeof m.pi
 function setLocal(id,o){const i=P.ps.findIndex(q=>q.id===id);if(o===null){if(i>=0){const cur=P.c===i;P.ps.splice(i,1);if(cur)P.c=-1;else if(P.c>i)P.c--}return}
  if(i>=0){const q=P.ps[i];Object.keys(q).forEach(k=>delete q[k]);Object.assign(q,o)}else P.ps.push(o)}
 function syncSoon(){if(!FBU||SYNC.busy)return;clearTimeout(SYNC.t);SYNC.t=setTimeout(()=>syncNow().catch(()=>{}),15000)}
-async function syncNow(force){if(!FBU||!FB||SYNC.busy)return;SYNC.busy=true;SYNC.err='';accRefresh();try{
+async function syncNow(force){if(switching||!FBU||!FB||SYNC.busy||FBU.uid!==activeUid)return;SYNC.busy=true;SYNC.err='';accRefresh();try{
  const u=FBU.uid,mref=FB.db.collection(FB_COL).doc(u),col=mref.collection('alu'),[md,cs]=await Promise.all([mref.get(),col.get()]);
+ if(switching||FBU?.uid!==u)return;
  /* RN: alumnos que en la nube aún llevan notas del tutor (versiones anteriores): se vuelven a subir sin ellas (D4) */
  const R={},RN={};cs.forEach(d=>{try{const x=JSON.parse(d.data().d);if(x&&Array.isArray(x.nt)&&x.nt.length)RN[d.id]=1;const o=cleanP(x);o.id=d.id;R[d.id]=o}catch(e){}});
- const RM=md.exists?JSON.parse(md.data().meta||'{}'):null,first=localStorage.getItem('lectori.sync.uid')!==u,remoteEmpty=!RM&&!Object.keys(R).length;
+ const RM=md.exists?JSON.parse(md.data().meta||'{}'):null,first=localStorage.getItem(accountKey('lectori.sync.uid'))!==u,remoteEmpty=!RM&&!Object.keys(R).length;
  /* Primera vez en este dispositivo con datos en los dos lados: no se toca nada hasta que el docente elija (tarjeta de la cuenta) */
  let mode=force||'merge';if(first&&!remoteEmpty&&!force){if(noData())mode='down';else{const rs=Object.values(R);SYNC.ask={u,ln:P.ps.length,rn:rs.length,rt:rs.reduce((m,q)=>Math.max(m,q.mt||0),0)};return}}
  SYNC.ask=null;
@@ -2144,20 +2169,21 @@ async function syncNow(force){if(!FBU||!FB||SYNC.busy)return;SYNC.busy=true;SYNC
    /* Los dos lados cambiaron: se juntan. Si el resultado es igual a lo de la nube, se adopta su fecha; si no, fecha nueva y se sube */
    const o=mergeP(l,r,1);if(pkey(o)===pkey(r))o.mt=r.mt;else{o.mt=Math.max(l.mt||0,r.mt||0)+1;push[id]=o}if(RN[id])push[id]=o;setLocal(id,o)});
   if(RM&&mode!=='up'&&(RM.gmt||0)>(P.gmt||0))applyMeta(RM);P.del=del}
+ if(switching||FBU?.uid!==u)return;
  const b=FB.db.batch(),np=Object.keys(push).length;Object.entries(push).forEach(([id,o])=>b.set(col.doc(id),{d:JSON.stringify(upP(o)),mt:o.mt||0}));kill.forEach(id=>b.delete(col.doc(id)));
  if(mode!=='down')b.set(mref,{meta:JSON.stringify(metaOf()),ts:Date.now()});if(mode!=='down'||np)await b.commit();
- localStorage.setItem('lectori.sync.uid',u);saveRaw();SYNC.last=Date.now();localStorage.setItem('lectori.sync.t',SYNC.last)}
+ localStorage.setItem(accountKey('lectori.sync.uid'),u);saveRaw();SYNC.last=Date.now();localStorage.setItem(accountKey('lectori.sync.t'),SYNC.last)}
  catch(e){SYNC.err=fbErr(e)}finally{SYNC.busy=false;accRefresh();try{if(!AD&&!document.querySelector('#app.act')){if(P.rol){GRIDV&&TBM()!='a'?profiles(1):home()}else rolScreen()}}catch(e){}}}
 function syncPick(m){if(!SYNC.ask)return;const go=()=>{SYNC.ask=null;syncNow(m).catch(()=>{})};if(m==='down'&&P.ps.length)bkSafe('Antes de usar lo de la cuenta',P,()=>{SYNC.nobk=1;go()});else go()}
 function accRefresh(){try{const e=document.getElementById('acc');if(e){const h=e.previousElementSibling;if(h&&h.className=='lh')h.remove();e.outerHTML=accSec()}}catch(e){}}
 function accSec(){return accSec0().replace('<div class="cd" id="acc"><div class="ct">','<div class="lh">').replace(/^(<div class="lh">[^<]*)<\/div>/,'$1</div><div class="ls lsac" id="acc">')}
 function accSec0(){const c=fbCfg(),ago=SYNC.last?Math.round((Date.now()-SYNC.last)/60000):null,when=ago===null?'aún no':ago<1?'hace un momento':ago<60?`hace ${ago} min`:`hace ${Math.round(ago/60)} h`,er=SYNC.err?`<p class="fb no" style="margin:8px 0 0">${esc(SYNC.err)}</p>`:'';
  if(!c)return `<div class="cd" id="acc"><div class="ct">${DOC()?'Cuenta docente':'Cuenta'}</div><p class="pg-nt" style="margin:0 0 8px">Guarde el aula en su cuenta de Google y úsela igual en varios dispositivos (tablet de clase, móvil…). Primero conecte su proyecto de Firebase: pegue aquí su configuración (Firebase › Configuración del proyecto › Tus apps › Configuración del SDK). Puede usar el mismo proyecto que Barri.</p><textarea id="fbc" rows="5" placeholder="const firebaseConfig = { apiKey: &quot;…&quot;, authDomain: &quot;…&quot;, projectId: &quot;…&quot;, appId: &quot;…&quot; };"></textarea><div class="row" style="justify-content:flex-start"><button class="btn sm" onclick="fbCfgSave()">Guardar configuración</button></div>${er}</div>`;
- if(!FBU)return `<div class="cd" id="acc"><div class="ct">${DOC()?'Cuenta docente':'Cuenta'}</div><p class="pg-nt" style="margin:0 0 8px">Entre con su cuenta de Google para guardar ${DOC()?'el aula':'el progreso'} en la nube y tenerl${DOC()?'a':'o'} igual en todos sus dispositivos.</p><div class="row" style="justify-content:flex-start"><button class="btn sm gbtn ggl" onclick="fbLogin()">${GLG} Entrar con Google</button></div>${er}${FB_CFG?'':'<button class="lnk" onclick="fbCfgDel(this)">Cambiar el proyecto de Firebase</button>'}</div>`;
+ if(!FBU)return `<div class="cd" id="acc"><div class="ct">${DOC()?'Cuenta docente':'Cuenta'}</div><p class="pg-nt" style="margin:0 0 8px">Cada cuenta de Google tiene sus propios datos. Para llevar datos locales a su cuenta, guarde una copia antes de entrar y restáurela después.</p><div class="row" style="justify-content:flex-start"><button class="btn sm gbtn ggl" onclick="fbLogin()">${GLG} Entrar con Google</button></div>${er}${FB_CFG?'':'<button class="lnk" onclick="fbCfgDel(this)">Cambiar el proyecto de Firebase</button>'}</div>`;
  const A=SYNC.ask&&SYNC.ask.u===FBU.uid?SYNC.ask:null,al=n=>n+' '+(n==1?'alumno':'alumnos'),ask=A?`<div role="alert"><p class="pg-nt" style="margin:8px 0"><b>Su cuenta ya tiene datos de otro dispositivo.</b> Aquí: ${al(A.ln)}. En la cuenta: ${al(A.rn)}${A.rt?` (último cambio: ${esc(fdh(A.rt))})`:''}. Elija qué hacer; hasta entonces no se sincroniza nada.</p><div class="menu" style="margin:0 0 8px"><button class="big" onclick="syncPick('merge')"><div><b>Juntar los dos</b><span>Recomendado. Se combina lo de los dos lados y no se borra nada.</span></div></button><button class="big" onclick="sure(this.querySelector('b'),()=>syncPick('down'))"><div><b>Usar lo de la cuenta</b><span>Este dispositivo queda igual que la cuenta. Antes se guarda aquí una copia automática de lo que hay.</span></div></button><button class="big" onclick="sure(this.querySelector('b'),()=>syncPick('up'))"><div><b>Subir lo de este dispositivo</b><span>La cuenta queda igual que este dispositivo. Antes se guarda aquí una copia automática de lo que había en la cuenta.</span></div></button></div></div>`:'';
  return `<div class="cd" id="acc"><div class="ct">${DOC()?'Cuenta docente':'Cuenta'}</div><div class="accu"><span class="pav">${esc(((FBU.displayName||FBU.email||'D')[0]||'D').toUpperCase())}</span><div><b>${esc(FBU.displayName||'Docente')}</b><small>${esc(FBU.email||'')}</small></div></div>${A?ask:`<p class="pg-nt" style="margin:8px 0">${SYNC.busy?'Sincronizando…':'Última sincronización: '+when}. Se sincroniza sola al usar la app y al cerrarla.</p>`}${er}<div class="g2">${A?'':`<button class="btn sm" onclick="syncNow()"${SYNC.busy?' disabled':''}>Sincronizar ahora</button>`}<button class="btn alt sm" onclick="fbLogout()">Cerrar sesión</button></div><p class="pg-nt" style="margin:8px 0 0">Los datos se guardan en la nube de forma privada: solo su cuenta puede leerlos. Las notas del tutor no se suben: se quedan en este dispositivo y en las copias.</p></div>`}
 function wel(){AD=1;hdr();draw(`<div class="wel"><div class="stage"><div class="wel-m">${MAS}</div><h2>¡Bienvenido a Lectori!</h2><p class="pg-nt">Entre con su cuenta de Google para guardar el progreso en la nube y tenerlo igual en el móvil, la tablet o el ordenador.</p><div class="wel-b"><button class="btn gbtn ggl" onclick="welGo(1)">${GLG} Entrar con Google</button><button class="btn alt" onclick="welGo(0)">Empezar sin cuenta</button></div><p class="pg-nt" style="font-size:.82rem">Podrá entrar más tarde desde la Zona del tutor › Perfil y Sistema.</p></div></div>`)}
-function welGo(g){try{localStorage.setItem('lectori.wel','1')}catch(e){}AD=0;if(g)fbLogin();if(!P.rol)rolScreen();else tbGo()}
+function welGo(g){try{localStorage.setItem(accountKey('lectori.wel'),'1')}catch(e){}AD=0;if(g)fbLogin();if(!P.rol)rolScreen();else tbGo()}
 function fbCfgSave(){const c=parseCfg((document.getElementById('fbc')||{}).value||'');if(!c){SYNC.err='No encuentro apiKey, projectId y appId en lo pegado.';return accRefresh()}try{localStorage.setItem('lectori.fb',JSON.stringify(c))}catch(e){}SYNC.err='';accRefresh()}
 function fbCfgDel(b){sure(b,()=>{try{localStorage.removeItem('lectori.fb')}catch(e){}FB=null;FBU=null;accRefresh()})}
 /* ---- v3.26: «Ordena la frase». Palabras de una frase (1 oración, 3-7 palabras) desordenadas; la mayúscula y el punto se conservan como pista.
@@ -2192,8 +2218,8 @@ const ORDALT={15:["Ana ve en la mesa una uva."],17:["Yo en la sala uso mi yoyo."
 function spkAdd(){try{app.querySelectorAll('.menu .big:not([disabled]),.hm-a').forEach(b=>{const pa=b.parentNode;if(!pa||pa.classList.contains('bw'))return;const w=document.createElement('div');w.className='bw';if(b.classList.contains('in')){w.classList.add('in');w.style.animationDelay=b.style.animationDelay;b.classList.remove('in')}pa.insertBefore(w,b);w.appendChild(b);const k=document.createElement('button');k.className='spk';k.type='button';k.setAttribute('aria-label','Escuchar');k.innerHTML='<svg class="vi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg>';k.onclick=e=>{e.stopPropagation();const tx=[...b.querySelectorAll('b,small,span')].map(x=>x.textContent.trim()).filter(Boolean).join('. '),a=b.dataset&&b.dataset.a;a?say('i:'+a,b.dataset.t||tx,.9):speak(tx,.9)};w.appendChild(k)})}catch(e){}}
 /* Fase 5b: alumnos con el mismo nombre (p. ej., la clase creada a mano en dos tabletas y luego juntada). Solo avisa; «Son distintos» lo calla en este dispositivo */
 const dupKey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
-function dupList(){let ok=[];try{ok=JSON.parse(localStorage.getItem('lectori.dupok')||'[]')}catch(e){}const c={};P.ps.filter(q=>!q.md).forEach(q=>{const k=dupKey(q.n);if(k&&!ok.includes(k))(c[k]=c[k]||[]).push(q.n)});return Object.values(c).filter(a=>a.length>1)}
-function dupOk(){let ok=[];try{ok=JSON.parse(localStorage.getItem('lectori.dupok')||'[]')}catch(e){}dupList().forEach(a=>ok.push(dupKey(a[0])));try{localStorage.setItem('lectori.dupok',JSON.stringify([...new Set(ok)].slice(-60)))}catch(e){}panel()}
+function dupList(){let ok=[];try{ok=JSON.parse(localStorage.getItem(accountKey('lectori.dupok'))||'[]')}catch(e){}const c={};P.ps.filter(q=>!q.md).forEach(q=>{const k=dupKey(q.n);if(k&&!ok.includes(k))(c[k]=c[k]||[]).push(q.n)});return Object.values(c).filter(a=>a.length>1)}
+function dupOk(){let ok=[];try{ok=JSON.parse(localStorage.getItem(accountKey('lectori.dupok'))||'[]')}catch(e){}dupList().forEach(a=>ok.push(dupKey(a[0])));try{localStorage.setItem(accountKey('lectori.dupok'),JSON.stringify([...new Set(ok)].slice(-60)))}catch(e){}panel()}
 function dupWarn(){if(!DOC())return'';const L=dupList();return L.length?`<div class="pg-bk" role="status"><span class="ib">${ic('info',20)}</span><div style="flex:1;min-width:0"><b>Alumnos con el mismo nombre</b><small>${L.map(a=>esc(a[0])+' ('+a.length+')').join(', ')}. Puede que sea el mismo niño creado en dos dispositivos: si es así, borre el que sobre.</small></div><button class="btn alt sm" onclick="dupOk()">Son distintos</button></div>`:''}
 function sure(b,f){if(b.dataset.s)return f();b.dataset.s=1;b.textContent='¿Seguro? Pulsa otra vez'}
 /* Reiniciar progreso (fase 5b: todo el progreso; se conservan días de uso, velocidad, evaluaciones, lecturas, relecturas, notas y ajustes) */
@@ -2531,11 +2557,11 @@ function pl(m){const p=pr(),only=!!(p.md&&p.only),pool=LV.slice(only?p.lv:0,p.lv
 
 try{if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').then(()=>setTimeout(async()=>{const q=[...AUDL].filter(id=>/^letras\/[^-]+$|^silabas\//.test(id));for(let i=0;i<q.length;i+=6){q.slice(i,i+6).forEach(id=>fetch('audio/'+id+'.'+AUDX).catch(()=>{}));await wait(350)}},4000)).catch(()=>{})})}catch(e){}
 /* Fase 5b (H1): si la app se abrió sin conexión, se vuelve a intentar al volver internet o al volver a la app */
-const fbGo=()=>{try{if(!fbCfg()||!localStorage.getItem('lectori.sync.uid')||navigator.onLine===false)return;if(!FB)fbInit().catch(()=>{});else if(FBU)syncNow().catch(()=>{})}catch(e){}};
+const fbGo=()=>{try{if(!fbCfg()||(!activeUid&&!localStorage.getItem('lectori.redirect'))||navigator.onLine===false)return;if(!FB)fbInit().catch(()=>{});else if(FBU)syncNow().catch(()=>{})}catch(e){}};
 try{fbGo();addEventListener('online',fbGo);document.addEventListener('visibilitychange',()=>{if(document.hidden){if(FBU){clearTimeout(SYNC.t);syncNow().catch(()=>{})}}else if(!FB)fbGo()})}catch(e){}
 try{slimOld()}catch(e){}
 try{if(RAWBAD)bkAuto('Datos que no se pudieron leer al abrir',RAWBAD).then(ok=>{if(ok&&!RAWOK){RAWOK=1;saveRaw()}})}catch(e){}
-setTheme(th);$('#th').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');{let w=null;try{w=localStorage.getItem('lectori.wel')}catch(e){}if(!w&&fbCfg()&&isBlank()&&!(P.ps||[]).length)wel();else{try{localStorage.setItem('lectori.wel','1')}catch(e){}if(!P.rol)rolScreen();else tbGo()}}
+setTheme(th);$('#th').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'light':'dark');{let w=null;try{w=localStorage.getItem(accountKey('lectori.wel'))}catch(e){}if(!activeUid&&!w&&fbCfg()&&isBlank()&&!(P.ps||[]).length)wel();else{try{localStorage.setItem(accountKey('lectori.wel'),'1')}catch(e){}if(!P.rol)rolScreen();else tbGo()}}
 {const sp=$('#splash'),fin=()=>{if(sp)sp.remove();document.body.classList.remove('spl');tc()};if(sp){const m=sp.querySelector&&sp.querySelector('.sp-m');if(m)m.innerHTML=MAS;sp.onclick=()=>{sp.style.animation='spOut .25s ease forwards';setTimeout(fin,300)};setTimeout(fin,(typeof matchMedia=='function'&&matchMedia('(prefers-reduced-motion:reduce)').matches)?900:1900)}}
 </script>
 </body>

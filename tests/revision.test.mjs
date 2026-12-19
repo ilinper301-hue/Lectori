@@ -40,7 +40,7 @@ function nubeFalsa() {
 // yaUnido: el dispositivo ya había sincronizado antes con esta cuenta (no es «la primera vez»)
 function dispositivo(n, ps = [], { yaUnido = true, extra = {}, ls = {} } = {}) {
   const ar2 = JSON.stringify({ ps, c: ps.length ? 0 : -1, ov: 2, rol: 'doc', ...extra });
-  const L = cargar({ ls: { ar2, ...(yaUnido ? { 'lectori.sync.uid': 'u1' } : {}), ...ls } });
+  const L = cargar({ ls: { 'lectori.original': 'u1', ar2, ...(yaUnido ? { 'lectori.sync.uid': 'u1' } : {}), ...ls } });
   L.ev('FBU={uid:"u1"}');
   L.ctx.__db = n.db;
   L.ev('FB={db:__db,auth:{}}');

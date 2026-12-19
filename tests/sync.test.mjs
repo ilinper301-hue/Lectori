@@ -40,7 +40,7 @@ function nubeFalsa() {
 // Un dispositivo con sesión iniciada (uid u1) en la nube `n`, con los perfiles `ps`.
 function dispositivo(n, ps = [], extra = {}) {
   const ar2 = JSON.stringify({ ps, c: ps.length ? 0 : -1, ov: 2, rol: 'doc', ...extra });
-  const L = cargar({ ls: { ar2 } });
+  const L = cargar({ ls: { 'lectori.original': 'u1', ar2 } });
   L.nube = n;
   L.ev('FBU={uid:"u1"}');
   L.ctx.__db = n.db;
@@ -194,4 +194,35 @@ test('sin conexión: un error no cambia nada y se muestra', async () => {
   assert.equal(A.ev('SYNC.busy'), false);
   assert.deepEqual(A.json('P.ps.map(q=>q.lv)'), [3]);
   assert.equal(A.localStorage.getItem('lectori.sync.uid'), null);
+});
+
+test('Salir y entrar con otra cuenta aísla los perfiles antiguos y las copias', async () => {
+  const ar2 = JSON.stringify({ ps: [{id:'ana12345', n:'Ana', nt:['privada']}], c:0, ov:2, pin:'1234' });
+  let app = cargar({ls:{ar2, 'lectori.sync.uid':'u1'}});
+  function cambiar(user) {
+    app.ctx.user = user;
+    app.ev('authChanged(user)');
+    app = cargar({ls:Object.fromEntries(app.localStorage._datos)});
+  }
+  cambiar(null);
+  assert.deepEqual(app.json('P.ps'), []);
+  cambiar({uid:'u2'});
+  assert.deepEqual(app.json('P.ps'), []);
+  assert.notEqual(app.ev("accountKey('lectori')"), 'lectori');
+  const nube = nubeFalsa();
+  app.ctx.db = nube.db;
+  await app.ev('FB={db};FBU={uid:"u2"};syncNow()');
+  assert.equal(nube.alu.size, 0);
+  assert.equal(JSON.parse(nube.meta.meta).pin, '');
+  cambiar({uid:'u1'});
+  assert.deepEqual(app.json('P.ps[0].nt'), ['privada']);
+});
+
+test('Cambiar durante la lectura cancela el envío pendiente', async () => {
+  const nube = nubeFalsa();
+  const app = dispositivo(nube, [{id:'ana12345', n:'Ana',lv:0}]);
+  const pending = app.sync();
+  app.ev('authChanged({uid:"u2"})');
+  await pending;
+  assert.equal(nube.commits, 0);
 });
