@@ -1,18 +1,9 @@
-# Lectori · Continuación de audio
+# Continuidad · audio Lectori
 
-Referencia en main a partir de ff32e36. Comprueba los cambios posteriores antes de editar.
+30 letras revisadas e integradas en la app. R suave C, rr, n, ñ C, y, ll reutiliza y. W B y x /ks/. Publicadas anteriormente.
 
-## Estado actual
+73 sílabas trabadas y diptongos seleccionadas en el estudio. Las 60 trabadas tienen sus WAV aprobados. Los 13 diptongos aprobados incluyen ia, ie, io e iu regeneradas con i vocálica. «gli» usa la variante A construida desde gle + cli. WAV sincronizados desde las elecciones del estudio a audio/silabas. Pendiente ejecutar pruebas e instalar sílabas en la app offline.
 
-30 de 30 aprobadas, incluidas W B y X con /ks/ (XB). Integradas en audio/letras y revisar-letras.html. Caché lectori-v25. Pasaron 11 archivos de pruebas y la comprobación en Chromium sin conexión de los 30 WAV tras la precarga. Se verificaron r, rr, h muda y ñ en palabras.
+Último lote de diptongos aceptado. Continuar con revisión global de sílabas en lotes de 15 si se solicita.
 
-Siguiente fase en lotes de 15. Conservar las 213 sílabas existentes. Inventario verificado. Quedan 60 trabadas y 13 diptongos. Primer lote para revisión BL, BR y CL.
-
-## Criterios de voz
-
-ElevenLabs v4, voz femenina peninsular Lectori B1, velocidad 1,0. Seleccionarla expresamente en el estudio. Dicción clara, natural y adecuada para niños. Evitar el tono insinuante, la aceleración y los finales recortados. Enseñar el sonido de la letra. Para las vibrantes se eligió la segunda pareja extraída entre vocales. En los ejercicios distinguir r simple /ɾ/ y rr múltiple /r/. Respetar la vibrante fuerte inicial en palabras. Consultar studio/README.md si hace falta generar. Mantener la clave fuera del cliente y del repositorio.
-
-## Trabajo por tandas
-
-Responder en español sencillo y breve. Revisar solo los archivos y fragmentos necesarios. Resumir resultados de pruebas y evitar volcar audio, base64 o registros completos. Reutilizar tomas y generar solo lo pendiente. Probar cada cambio y actualizar este resumen al cerrar la fase.
-
+Estudio local fuera del repositorio en ../.lectori-studio.
