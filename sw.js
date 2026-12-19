@@ -1,5 +1,5 @@
 // Cambie el número de versión si vuelve a grabar audios, para que los móviles descarguen los nuevos
-const C='lectori-v24',FONTS=['fonts.googleapis.com','fonts.gstatic.com'];
+const C='lectori-v25',FONTS=['fonts.googleapis.com','fonts.gstatic.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.allSettled(['./','manifest.json','icon-192.png','icon-512.png'].map(u=>c.add(u)))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('lectori-')&&x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 async function audioResp(r){
@@ -7,7 +7,7 @@ async function audioResp(r){
  let h=await caches.match(r.url);
  if(!h){
   const x=await fetch(r.url);
-  if(x.ok){const c=await caches.open(C);c.put(r.url,x.clone())}
+  if(x.ok){const c=await caches.open(C);await c.put(r.url,x.clone())}
   h=x;
  }
  if(!rng||!h.ok)return h;
