@@ -1,0 +1,1 @@
+Para tareas de audio de Lectori, lee CONTINUIDAD.md al empezar. Mantén las respuestas breves, limita la inspección a lo relevante y comprueba los cambios. Evita imprimir el contenido de archivos multimedia o líneas con audio incrustado.
