@@ -33,7 +33,7 @@ h1{font-size:1.3rem;margin:0}h2{margin:0 0 12px}
 .hm-a.rv .ib2{background:rgba(245,158,11,.2);color:var(--ink)}
 .hm-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .hm-s{display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:56px;border-radius:18px;border:2px solid var(--line);background:var(--card);font-weight:600;font-size:.95rem;text-align:left}.hm-s svg{color:var(--ok);flex:none}
-.hm-ad{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:14px;border-radius:16px;border:2px dashed var(--line);background:transparent;font-weight:600;font-size:.88rem;opacity:.85}
+.hm-tz{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:14px;border-radius:16px;border:2px dashed var(--line);background:transparent;font-weight:600;font-size:.88rem;opacity:.85}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .menu{display:grid;gap:12px;margin-bottom:12px}
@@ -221,7 +221,7 @@ header{padding:14px 0 16px}
 .hm-a{min-height:96px;padding:18px 22px;border-radius:26px}.hm-a .ib2{width:56px;height:56px}.hm-a b{font-size:1.35rem}.hm-a small{font-size:.98rem}
 .hm-a.go{min-height:124px}.hm-a.go b{font-size:1.75rem}
 .hm-s{min-height:70px;font-size:1.05rem}
-.hm-ad{min-height:54px;font-size:.95rem}
+.hm-tz{min-height:54px;font-size:.95rem}
 .tabs{max-width:640px}
 .tzb:not(.pg){columns:2;column-gap:20px;padding-top:12px}.tzb:not(.pg) .cd{break-inside:avoid;margin:0 0 12px}
 .pg-2{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;align-items:start}.pg-2>div{display:block;min-width:0}
@@ -1450,7 +1450,7 @@ function home(){AD=0;NAV.f=null;PROG.v=null;const p=pr();if(!p)return profiles()
 <button class="hm-a in" data-a="hpra" data-t="Practicar. Juega con lo que ya sabes" style="animation-delay:.16s" onclick="practice()"><span class="ib2">${ic('target',24)}</span><div><b>Practicar</b><small>Juega con lo que ya sabes</small></div>${ic('chev',22)}</button>
 ${n?`<button class="hm-a rv in" data-a="hrep" data-t="Repasar" style="animation-delay:.24s" onclick="review()"><span class="ib2">${ic('refresh',24)}</span><div><b>Repasar</b><small>${n} ${n==1?'elemento':'elementos'} por repasar</small></div>${ic('chev',22)}</button>`:''}
 <div class="hm-g in" style="animation-delay:.32s"><button class="hm-s" onclick="album()">${ic('image',22)}Mi álbum</button><button class="hm-s" onclick="map()">${ic('map',22)}Mapa de letras</button></div>
-<button class="hm-ad in" style="animation-delay:.4s" onclick="adults()">${ic('lock',16)} Zona del tutor${hmWarn()?'<i class="bkdot red" role="img" aria-label="Aviso importante en la zona del tutor"></i>':bkDue()?'<i class="bkdot" role="img" aria-label="Copia de seguridad pendiente"></i>':''}</button></div></div>`);spkAdd()}
+<button class="hm-tz in" style="animation-delay:.4s" onclick="adults()">${ic('lock',16)} Zona del tutor${hmWarn()?'<i class="bkdot red" role="img" aria-label="Aviso importante en la zona del tutor"></i>':bkDue()?'<i class="bkdot" role="img" aria-label="Copia de seguridad pendiente"></i>':''}</button></div></div>`);spkAdd()}
 function dueList(){const n=Date.now(),p=pr();return [...Object.entries(p.s||{}).filter(([k,v])=>v.d<=n).map(x=>x[0]),...Object.entries(p.ws||{}).filter(([k,v])=>v.d<=n).map(x=>'w:'+x[0])]}
 function review(){const D=dueList(),ks=shuf([...shuf(D.filter(k=>k[1]!=':')).slice(0,4),...shuf(D.filter(k=>k[1]==':')).slice(0,3)]),all=sylsTo(pr().lv);let n=0;
  const nx=()=>{if(n>=ks.length)return draw(BACK+'<div class="stage"><div class="pic">🌟</div><h2>¡Repaso hecho!</h2><div class="row"><button class="btn" onclick="home()">Inicio</button></div></div>');

@@ -1,0 +1,344 @@
+{
+  "items": [
+    {
+      "id": "letra_r_suave1",
+      "label": "r suave · opción 1 (/ɾ/)",
+      "target": "audio/letras/r.wav",
+      "text": "\"/ɾ/\"",
+      "note": "Prueba r suave",
+      "durationMs": 752,
+      "cost": "2",
+      "updatedAt": "2026-12-18T23:53:33.017Z"
+    },
+    {
+      "id": "letra_rr",
+      "label": "Doble r (rr fuerte)",
+      "target": "audio/letras/rr.wav",
+      "text": "\"/r/\"",
+      "note": "R fuerte (ya aprobada)",
+      "durationMs": 759,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:17.022Z"
+    },
+    {
+      "id": "letra_y_opt1",
+      "label": "y / ll · opción 1 (/jː/)",
+      "target": "audio/letras/y.wav",
+      "text": "\"/jː/\"",
+      "note": "Prueba y/ll sin e",
+      "durationMs": 791,
+      "cost": "3",
+      "updatedAt": "2026-12-18T23:53:33.653Z"
+    },
+    {
+      "id": "letra_y_opt2",
+      "label": "y / ll · opción 2 (/ʝː/)",
+      "target": "audio/letras/y.wav",
+      "text": "\"/ʝː/\"",
+      "note": "Prueba y/ll fricativa",
+      "durationMs": 807,
+      "cost": "3",
+      "updatedAt": "2026-12-18T23:53:34.337Z"
+    },
+    {
+      "id": "letra_y_opt3",
+      "label": "y / ll · opción 3 (yyy)",
+      "target": "audio/letras/y.wav",
+      "text": "yyy",
+      "note": "Prueba y/ll natural",
+      "durationMs": 949,
+      "cost": "1",
+      "updatedAt": "2026-12-18T23:54:29.502Z"
+    },
+    {
+      "id": "letra_ny_opt1",
+      "label": "ñ · opción 1 (ñññ)",
+      "target": "audio/letras/ny.wav",
+      "text": "ñññ",
+      "note": "Prueba ñ natural",
+      "durationMs": 1046,
+      "cost": "1",
+      "updatedAt": "2026-12-18T23:53:34.976Z"
+    },
+    {
+      "id": "letra_ny_opt2",
+      "label": "ñ · opción 2 (/nʲ/)",
+      "target": "audio/letras/ny.wav",
+      "text": "\"/nʲ/\"",
+      "note": "Prueba ñ palatalizada",
+      "durationMs": 717,
+      "cost": "3",
+      "updatedAt": "2026-12-18T23:53:36.047Z"
+    },
+    {
+      "id": "letra_x_opt1",
+      "label": "x · opción 1 (/ksː/)",
+      "target": "audio/letras/x.wav",
+      "text": "\"/ksː/\"",
+      "note": "Prueba x con s al final",
+      "durationMs": 733,
+      "cost": "3",
+      "updatedAt": "2026-12-18T23:53:36.609Z"
+    },
+    {
+      "id": "letra_x_opt2",
+      "label": "x · opción 2 (ksss)",
+      "target": "audio/letras/x.wav",
+      "text": "ksss",
+      "note": "Prueba x con s larga",
+      "durationMs": 958,
+      "cost": "2",
+      "updatedAt": "2026-12-18T23:53:37.218Z"
+    },
+    {
+      "id": "letra_a",
+      "label": "Letra a (y sílaba ha)",
+      "target": "audio/letras/a.wav",
+      "text": "\"/a/\"",
+      "note": "Prueba vocal",
+      "durationMs": 610,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:41:21.694Z"
+    },
+    {
+      "id": "letra_e",
+      "label": "Letra e (y sílaba he)",
+      "target": "audio/letras/e.wav",
+      "text": "\"/e/\"",
+      "note": "Prueba vocal",
+      "durationMs": 541,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:41:22.292Z"
+    },
+    {
+      "id": "letra_m",
+      "label": "Letra m",
+      "target": "audio/letras/m.wav",
+      "text": "\"/m/\"",
+      "note": "Prueba consonante continua",
+      "durationMs": 794,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:41:23.038Z"
+    },
+    {
+      "id": "letra_s",
+      "label": "Letra s",
+      "target": "audio/letras/s.wav",
+      "text": "\"/s/\"",
+      "note": "Prueba consonante continua",
+      "durationMs": 815,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:41:23.667Z"
+    },
+    {
+      "id": "letra_p",
+      "label": "Letra p",
+      "target": "audio/letras/p.wav",
+      "text": "\"/p/\"",
+      "note": "Prueba consonante oclusiva",
+      "durationMs": 566,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:41:24.275Z"
+    },
+    {
+      "id": "letra_h",
+      "label": "Letra h",
+      "target": "audio/letras/h.wav",
+      "text": "Hache. Esta letra no suena.",
+      "note": "Frase de la H",
+      "durationMs": 2441,
+      "cost": "12",
+      "updatedAt": "2026-12-18T22:41:25.207Z"
+    },
+    {
+      "id": "letra_i",
+      "label": "Letra i (y sílaba hi)",
+      "target": "audio/letras/i.wav",
+      "text": "\"/i/\"",
+      "note": "Vocal · también para hi",
+      "durationMs": 653,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:12.083Z"
+    },
+    {
+      "id": "letra_o",
+      "label": "Letra o (y sílaba ho)",
+      "target": "audio/letras/o.wav",
+      "text": "\"/o/\"",
+      "note": "Vocal · también para ho",
+      "durationMs": 497,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:12.673Z"
+    },
+    {
+      "id": "letra_u",
+      "label": "Letra u (y sílaba hu)",
+      "target": "audio/letras/u.wav",
+      "text": "\"/u/\"",
+      "note": "Vocal · también para hu",
+      "durationMs": 693,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:13.255Z"
+    },
+    {
+      "id": "letra_l",
+      "label": "Letra l",
+      "target": "audio/letras/l.wav",
+      "text": "\"/l/\"",
+      "note": "Consonante",
+      "durationMs": 802,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:13.898Z"
+    },
+    {
+      "id": "letra_n",
+      "label": "Letra n",
+      "target": "audio/letras/n.wav",
+      "text": "\"/n/\"",
+      "note": "Consonante",
+      "durationMs": 810,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:14.543Z"
+    },
+    {
+      "id": "letra_d",
+      "label": "Letra d",
+      "target": "audio/letras/d.wav",
+      "text": "\"/d/\"",
+      "note": "Consonante",
+      "durationMs": 702,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:15.088Z"
+    },
+    {
+      "id": "letra_f",
+      "label": "Letra f",
+      "target": "audio/letras/f.wav",
+      "text": "\"/f/\"",
+      "note": "Consonante",
+      "durationMs": 818,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:15.728Z"
+    },
+    {
+      "id": "letra_t",
+      "label": "Letra t",
+      "target": "audio/letras/t.wav",
+      "text": "\"/t/\"",
+      "note": "Consonante",
+      "durationMs": 570,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:16.386Z"
+    },
+    {
+      "id": "letra_r",
+      "label": "Letra r",
+      "target": "audio/letras/r.wav",
+      "text": "\"/r/\"",
+      "note": "Consonante vibrante",
+      "durationMs": 759,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:17.022Z"
+    },
+    {
+      "id": "letra_b",
+      "label": "Letra b (y letra v)",
+      "target": "audio/letras/b.wav",
+      "text": "\"/b/\"",
+      "note": "También para v",
+      "durationMs": 777,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:17.720Z"
+    },
+    {
+      "id": "letra_ny",
+      "label": "Letra ñ",
+      "target": "audio/letras/ny.wav",
+      "text": "\"/ɲ/\"",
+      "note": "Consonante",
+      "durationMs": 787,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:30.953Z"
+    },
+    {
+      "id": "letra_y",
+      "label": "Letra y (y dígrafo ll)",
+      "target": "audio/letras/y.wav",
+      "text": "\"/ʝ/\"",
+      "note": "También para ll",
+      "durationMs": 695,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:31.560Z"
+    },
+    {
+      "id": "letra_c",
+      "label": "Letra c (y letras q, k)",
+      "target": "audio/letras/c.wav",
+      "text": "\"/k/\"",
+      "note": "También para q y k",
+      "durationMs": 544,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:32.112Z"
+    },
+    {
+      "id": "letra_z",
+      "label": "Letra z",
+      "target": "audio/letras/z.wav",
+      "text": "\"/θ/\"",
+      "note": "Consonante",
+      "durationMs": 592,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:32.904Z"
+    },
+    {
+      "id": "letra_g",
+      "label": "Letra g",
+      "target": "audio/letras/g.wav",
+      "text": "\"/ɡ/\"",
+      "note": "Consonante",
+      "durationMs": 759,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:33.539Z"
+    },
+    {
+      "id": "letra_j",
+      "label": "Letra j",
+      "target": "audio/letras/j.wav",
+      "text": "\"/x/\"",
+      "note": "Consonante",
+      "durationMs": 751,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:34.159Z"
+    },
+    {
+      "id": "letra_ch",
+      "label": "Dígrafo ch",
+      "target": "audio/letras/ch.wav",
+      "text": "\"/tʃ/\"",
+      "note": "Dígrafo",
+      "durationMs": 599,
+      "cost": "3",
+      "updatedAt": "2026-12-18T22:46:34.801Z"
+    },
+    {
+      "id": "letra_w",
+      "label": "Letra w",
+      "target": "audio/letras/w.wav",
+      "text": "\"/w/\"",
+      "note": "Consonante",
+      "durationMs": 727,
+      "cost": "2",
+      "updatedAt": "2026-12-18T22:46:35.405Z"
+    },
+    {
+      "id": "letra_x",
+      "label": "Letra x",
+      "target": "audio/letras/x.wav",
+      "text": "\"/ks/\"",
+      "note": "Consonante",
+      "durationMs": 774,
+      "cost": "3",
+      "updatedAt": "2026-12-18T22:46:35.990Z"
+    }
+  ]
+}
