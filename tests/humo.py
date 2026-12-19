@@ -145,6 +145,36 @@ class Corrida:
         pg.evaluate('home()')
         self.revisa('inicio del niño (2)', 'Hola, Prueba')
 
+        # Salir, recargar y completar la sesión de la primera vocal.
+        self.boton('Comenzar')
+        self.revisa('pareja de letras', 'Busca su minúscula')
+        pg.locator('.grid button').filter(has_text='a').first.click()
+        pg.wait_for_selector('#sv')
+        pg.reload()
+        pg.wait_for_selector('.daily')
+        self.revisa('sesión guardada', 'Continuar')
+        self.boton('Continuar')
+        self.revisa('trazo reanudado', 'Repasa la letra')
+        pg.locator('#sv').scroll_into_view_if_needed()
+        trazos = pg.evaluate("""()=>[...document.querySelectorAll('#sv path')].slice(0,GL.a.length).map(path=>
+          Array.from({length:32},(_,i)=>{
+            const pt=path.getPointAtLength(path.getTotalLength()*i/31).matrixTransform(path.getScreenCTM());
+            return [pt.x,pt.y]
+          }))""")
+        for trazo in trazos:
+            pg.mouse.move(*trazo[0])
+            pg.mouse.down()
+            for punto in trazo[1:]:
+                pg.mouse.move(*punto)
+            pg.mouse.up()
+        pg.locator('#n').click()
+        self.boton('a')
+        pg.locator('[id^=pair]').filter(has_text='a').first.click()
+        pg.wait_for_selector('.daily')
+        self.revisa('sesión completada', 'Sesión completada')
+        self.boton('Jugar libremente')
+        self.ir('home()', 'inicio tras la sesión', 'Sesión completada')
+
         # Zona del tutor: PIN y pestañas.
         self.boton('Zona del tutor', exacto=False)
         self.revisa('PIN del tutor', 'PIN del tutor')
@@ -215,7 +245,7 @@ def main():
                 time.sleep(0.1)
         total_fallos = 0
         with sync_playwright() as p:
-            browser = p.chromium.launch()
+            browser = p.chromium.launch(executable_path=os.environ.get('HUMO_CHROMIUM'))
             for ancho, alto in vistas:
                 for tema in temas:
                     c = Corrida(browser, url, ancho, alto, tema)

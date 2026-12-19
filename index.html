@@ -715,6 +715,14 @@ header.sub .hback{display:inline-flex}header.sub .brand{display:none}
 .pgrid.dn .pt{min-height:84px;padding:6px 2px 4px}.pgrid.dn .pt .pav{width:44px;height:44px}.pgrid.dn .pt .pav.ani .aniav{font-size:1.6rem}
 .prow{display:flex;flex-direction:column;align-items:center;gap:2px}
 .vtx p{margin:0 0 .5em}.vtx.pk .vw{cursor:pointer;border-radius:6px}.vtx .vw.x{opacity:.32}.vtx .vw.lst{background:var(--accent);color:var(--on,#fff);padding:0 3px}
+.daily{padding:16px 18px 18px;margin:0 0 18px;border-radius:26px;text-align:center;color:#182943;background:radial-gradient(ellipse at 98% 110%,#ffc249 0 38%,transparent 38.5%),linear-gradient(120deg,#ffeb9e,#ffd366);box-shadow:0 5px #d7982f}
+.daily h2{display:inline-block;font-size:1rem;margin:0 0 9px;background:#fff9e6;border-radius:30px;padding:4px 15px}
+.daily strong{display:block;font:600 1.32rem/1.2 var(--rd);margin-bottom:4px}
+.daily span{font-size:.92rem;font-weight:600}
+.daily [role=progressbar]{display:flex;gap:3px;margin:12px 0}
+.daily i{height:8px;flex:1;background:#fffae4;border-radius:3px}
+.daily i.filled{background:#08786e}
+.daily button{width:100%;display:flex;justify-content:center;align-items:center;gap:10px;background:#1e293b;color:white;min-height:54px;font:600 1.22rem var(--rd);border-radius:17px}
 </style>
 </head>
 <body class="spl">
@@ -1405,8 +1413,108 @@ const save=()=>{try{const q=P.c>=0&&P.ps[P.c];if(q){q.mt=Date.now()}P.gmt=Date.n
 const pr=()=>P.c===-2&&DOC()?mdP():P.ps[P.c];
 // Repaso espaciado: caja 0-5; intervalos: ya, 10 min, 1 día, 3 días, 7 días, 14 días
 const INT=[0,6e5,864e5,2592e5,6048e5,12096e5];
+/* Evidencia por contenido. Las cajas s/ws y sus fechas siguen siendo compatibles
+   con copias antiguas. Un reintento no es otro ejercicio independiente. */
+function boxFor(p,k){return (k.startsWith('w:')?p.ws?.[k.slice(2)]:p.s?.[k])||{b:0,d:0}}
+function skillsFor(k,mode,wrong){
+ const word=k.startsWith('w:'),u=word?k.slice(2):k,A=units(u),tags=[];
+ if(word)tags.push(mode=='build'?'composición de palabras':'lectura de palabras');
+ else if(!ORDER.includes(u)&&A.length>1){
+  const vowels=/^[aeiouáéíóúü]$/;
+  tags.push(A.length===2&&A.every(c=>vowels.test(c))?'diptongos':
+   vowels.test(A[0])?'sílabas inversas':/^[bcdfgpt][lr]/.test(u)?'sílabas trabadas':'sílabas directas');
+ }
+ if(mode=='hear')tags.push('sonidos al escuchar');
+ if(u!=='r'&&/rr|^r|[nls]r/.test(u))tags.push('r fuerte');
+ if(/[aeiouáéíóú]r[aeiouáéíóú]/.test(u)||u==='r'||/^[bcdgftp]r/.test(u))tags.push('r suave');
+ for(const pair of ['bd','pq'])if(pair.includes(u)&&(!wrong||pair.includes(wrong)))tags.push(pair[0]+' y '+pair[1]);
+ return tags;
+}
+function observe(p,k,ok,opt={}){
+ const now=opt.now??Date.now(),day=key(new Date(now)),word=k.startsWith('w:');
+ const list=word?(p.ws??={}):(p.s??={}),id=word?k.slice(2):k,old=boxFor(p,k);
+ const data=p.learn??={},r=data[k]??={a:0,e:0,h:0,o:0,run:0,ms:0};
+ const errors=opt.errors??Number(!ok),help=opt.help||0,solo=ok&&!errors&&!help;
+ const ms=opt.start?Math.min(90000,Math.max(0,now-opt.start)):0;
+ // La lentitud solo adelanta el próximo encuentro si supera el ritmo propio.
+ const slow=ms&&r.ms&&ms>Math.max(12000,r.ms*2)&&ms<90000;
+ if(ms&&ms<90000)r.ms=r.ms?Math.round(.75*r.ms+.25*ms):ms;
+ r.a+=errors+Number(!!(ok||opt.corrected));r.e+=errors;r.h+=help;r.o+=Number(solo);r.at=now;
+ const fresh=r.day!==day;
+ if(!solo){r.run=0;delete r.day}
+ else if(fresh){r.run++;r.day=day}
+ let b=old.b;
+ if(!solo)b=errors?0:Math.min(b,1);
+ else if(fresh)b=Math.min(5,b+1);
+ if(b>=2&&r.run<2&&old.b<2)b=1;
+ if(slow&&b>2)b=Math.max(2,b-1);
+ list[id]={b,d:solo&&!fresh?old.d:now+INT[b]};
+ const c=!word&&p.cf?.[k];
+ if(c){if(!solo)delete c.c;else if(!c.c&&c.d!==day&&r.run>=2)c.c=day}
+ // Dos ejercicios con errores entre los últimos cinco. Para cerrar el
+ // patrón hay que resolver la misma tarea sin ayuda en dos días posteriores.
+ const patterns=p.focus??={};
+ for(const tag of [k,...skillsFor(k,opt.mode,opt.wrong)]){
+  const f=patterns[tag];
+  if(!f&&!errors)continue;
+  const x=patterns[tag]??={recent:'',days:0};
+  x.at=now;
+  if(errors||solo)x.recent=(x.recent+(errors?'1':'0')).slice(-5);
+  if(errors){
+   x.last=day;x.target=k;x.mode=opt.mode||'read';x.days=0;
+   if(/1.*1/.test(x.recent))x.active=true;
+  }else if(solo&&day>x.last&&(!x.active||k===x.target&&x.mode===(opt.mode||'read'))){
+   x.days++;x.last=day;
+   if(x.days>=2)delete patterns[tag];
+  }
+ }
+ return solo
+}
+function cleanAdaptive(p){
+ const out={},valid=k=>/^(w:)?[a-zñáéíóúü]{1,30}$/.test(k);
+ for(const field of ['learn','focus']){
+  const rows=[];
+  for(const [k,v] of Object.entries(p[field]||{})){
+   if(!v||!Number.isFinite(v.at))continue;
+   const r={at:v.at};
+   if(field==='learn'){
+    if(!valid(k))continue;
+    for(const n of ['a','o','e','h','run','ms'])r[n]=Math.max(0,v[n]|0);
+    if(DAY(v.day))r.day=v.day;
+   }else{
+    if(!valid(v.target)||!DAY(v.last)||!(/^[a-záéíóúñü ]{1,32}$/.test(k)||valid(k)))continue;
+    Object.assign(r,{last:v.last,target:v.target,mode:['hear','build','read','visual'].includes(v.mode)?v.mode:'read',
+     days:v.days===1?1:0,recent:/^[01]{1,5}$/.test(v.recent)?v.recent:'1'});
+    if(v.active)r.active=true;
+   }
+   rows.push([k,r])
+  }
+  if(rows.length)out[field]=Object.fromEntries(rows.slice(-1800))
+ }
+ const s=p.today;
+ if(s&&DAY(s.date)&&Array.isArray(s.steps)&&Number.isInteger(s.total)&&s.total>=4&&s.total<=20){
+  out.today={date:s.date,total:s.total,steps:s.steps.filter(q=>q&&valid(q.k)&&/^(hear|visual|trace|build|match|model)$/.test(q.game))
+   .slice(0,s.total).map(q=>({k:q.k,game:q.game,hard:!!q.hard}))}
+ }
+ return out
+}
+function priority(p,k,now=Date.now()){
+ const x=boxFor(p,k),r=p.learn?.[k];
+ return (p.focus?.[k]?.active?12:0)+(x.d<=now?6+Math.min(6,(now-x.d)/864e5):0)+
+  (5-x.b)+(r?Math.min(3,(r.e+r.h)/Math.max(1,r.o)):0)
+}
+function focusText(p){
+ const rows=Object.entries(p.focus||{}).filter(([,v])=>v.active);
+ return rows.sort(([a],[b])=>Number(b.includes(' '))-Number(a.includes(' ')))
+  .slice(0,5).map(([k,v])=>k.replace(/^w:/,'')+(k.includes(' ')?' ('+v.target.replace(/^w:/,'')+')':'')+
+   (v.days?' · mejora, volver a comprobar':' · practicar en otro día'))
+}
 const stat=u=>(pr().s=pr().s||{})[u]||{b:0,d:0};
-function rec(u,ok){const p=pr();p.s=p.s||{};const s=stat(u);s.b=ok?Math.min(s.b+1,5):0;s.d=Date.now()+INT[s.b];p.s[u]=s;const r=(p.er=p.er||{})[u]||{a:0,e:0};r.a++;if(!ok){r.e++;r.n=(r.n||0)+1}p.er[u]=r;const C=p.cf&&p.cf[u];if(C){if(ok){if(!C.c&&C.d!==key())C.c=key()}else delete C.c}acc1(ok);save()}
+function rec(u,ok,opt){
+ const p=pr(),solo=observe(p,u,ok,opt);
+ const r=(p.er=p.er||{})[u]||{a:0,e:0};r.a++;if(!ok||opt?.errors){r.e++;r.n=(r.n||0)+1}p.er[u]=r;
+ acc1(solo);save()
+}
 /* Fase 5 · confusiones: qué eligió al fallar. p.cx['b>d'] = veces que tocó «d» cuando era «b». Prefijos: 'w:' palabras (Lee y toca), 'd:' al escribir (construir y dictado).
    Tope CXN claves (sale la de menos veces) y 999 por clave. `seen` (opcional) evita contar dos veces la misma opción en el mismo ejercicio */
 const CXN=60;
@@ -1421,7 +1529,7 @@ let lastT=null;
 const CONT=new Set(['a','e','i','o','u','l','m','s','n','f','r','z','j','v','ñ','y','ll']);
 function sndL(u){const k='l:'+u+'-largo';if(!CONT.has(u)||MISS.has(k)||!AUDL.has('letras/'+fn(u)+'-largo')){MISS.add(k);return snd(u)}return new Promise(res=>{let d=0;const no=()=>{MISS.add(k);if(!d++)Promise.resolve(snd(u)).then(res,res)};try{stopA();const a=new Audio('audio/letras/'+fn(u)+'-largo.'+AUDX);CA=a;a.onended=()=>{if(!d++)res()};a.onerror=no;const pr0=a.play&&a.play();if(pr0&&pr0.catch)pr0.catch(no);else no()}catch(e){no()}})}
 function nextLetter(known){const now=Date.now(),ok=known.filter(u=>u!==lastT||known.length==1),due=ok.filter(u=>stat(u).d<=now);let t;
- if(due.length){const w=due.map(u=>6-stat(u).b);let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while((r-=w[k])>0)k++;t=due[k]}
+ if(due.length){const w=due.map(u=>priority(pr(),u,now));let r=Math.random()*w.reduce((a,b)=>a+b,0),k=0;while((r-=w[k])>0)k++;t=due[k]}
  else t=ok.slice().sort((a,b)=>stat(a).d-stat(b).d)[0];
  lastT=t;return t}
 function setTheme(t){document.documentElement.dataset.theme=t;setTimeout(tc,0);try{localStorage.setItem('arth',t)}catch(e){}$('#th').innerHTML=ic(t=='dark'?'sun':'moon',20)}
@@ -1468,17 +1576,143 @@ function addP(){const n=$('#nm').value.replace(/[<>&"'`]/g,'').trim();if(!n)retu
 const icf=(k,s)=>ic(k,s).replace('fill="none"','fill="currentColor"');
 /* Mascota de Lectori (cuadrada, con brazo que saluda): ver tools/mascota.py */
 const MAS='<svg viewBox="0 0 72 64" width="72" height="64" aria-hidden="true"><g fill="none" stroke="#14BDA8" stroke-width="9.6" stroke-linecap="round"><path d="M31.2 50 L30.8 58.4"/><path d="M45.6 50 L46.3 58.4"/><path d="M62.5 33 Q68.8 40 67.2 49.6" stroke-width="9.2"/></g><defs><clipPath id="ash"><path transform="translate(1.9 0.6649999999999999)" d="M20 5.5 Q38.5 3.9 55 6 Q60.5 6.8 62.3 12 Q64.2 30 63.7 42 Q63.2 49.5 57 51.6 Q38 55.2 20 51.5 Q15.8 50 15 45 Q13.5 28 14.3 14 Q14.8 7.5 20 5.5Z"/></clipPath><clipPath id="ash2"><path transform="translate(-1.9 0.6649999999999999)" d="M20 5.5 Q38.5 3.9 55 6 Q60.5 6.8 62.3 12 Q64.2 30 63.7 42 Q63.2 49.5 57 51.6 Q38 55.2 20 51.5 Q15.8 50 15 45 Q13.5 28 14.3 14 Q14.8 7.5 20 5.5Z"/></clipPath></defs><path clip-path="url(#ash)" d="M62.5 33 Q68.8 40 67.2 49.6" fill="none" stroke="#11AB98" stroke-width="9.2" stroke-linecap="round"/><defs><clipPath id="lsh"><path transform="translate(0 1.0)" d="M20 5.5 Q38.5 3.9 55 6 Q60.5 6.8 62.3 12 Q64.2 30 63.7 42 Q63.2 49.5 57 51.6 Q38 55.2 20 51.5 Q15.8 50 15 45 Q13.5 28 14.3 14 Q14.8 7.5 20 5.5Z"/></clipPath></defs><g clip-path="url(#lsh)" fill="none" stroke="#11AB98" stroke-width="9.6" stroke-linecap="round"><path d="M31.2 50 L30.8 58.4"/><path d="M45.6 50 L46.3 58.4"/></g><g class="wv"><path d="M15 29.5 Q5 24 4.8 14.5" fill="none" stroke="#14BDA8" stroke-width="9" stroke-linecap="round"/><path clip-path="url(#ash2)" d="M15 29.5 Q5 24 4.8 14.5" fill="none" stroke="#11AB98" stroke-width="9" stroke-linecap="round"/></g><path d="M20 5.5 Q38.5 3.9 55 6 Q60.5 6.8 62.3 12 Q64.2 30 63.7 42 Q63.2 49.5 57 51.6 Q38 55.2 20 51.5 Q15.8 50 15 45 Q13.5 28 14.3 14 Q14.8 7.5 20 5.5Z" fill="#14BDA8"/><circle cx="59.2" cy="6.8" r="6.6" fill="#FFC13A"/><circle cx="29.1" cy="22.6" r="7.7" fill="#fff"/><circle cx="48.8" cy="22.6" r="7.6" fill="#fff"/><circle cx="29.1" cy="23" r="4.85" fill="#141D48"/><circle cx="48.8" cy="23" r="4.85" fill="#141D48"/><circle cx="26.5" cy="19.9" r="1.9" fill="#fff"/><circle cx="46.1" cy="19.9" r="1.9" fill="#fff"/><defs><clipPath id="mc"><path d="M29.2 34.8 Q38.5 38.4 47.9 32.6 Q48.2 37.5 44 41.5 Q39.5 45.5 33.2 40.6 Q30 38 29.2 34.8Z"/></clipPath></defs><path d="M29.2 34.8 Q38.5 38.4 47.9 32.6 Q48.2 37.5 44 41.5 Q39.5 45.5 33.2 40.6 Q30 38 29.2 34.8Z" fill="#141D48"/><ellipse cx="39" cy="43.8" rx="7.2" ry="3.4" fill="#E1BEF8" clip-path="url(#mc)"/></svg>';
+/* La sesión se decide paso a paso. Solo se guardan los ejercicios terminados. */
+function available(p){
+ return [...new Set([...ORDER.slice(0,p.lv+1),...sylsTo(p.lv),...LV.slice(0,p.lv+1).flatMap(l=>l.w.map(([w])=>'w:'+w))])]
+}
+function dailyState(p,date=key()){
+ if(p.today?.date===date)return p.today;
+ return {date,total:Math.min(20,4*available(p).length),steps:[]}
+}
+// 7 repasos, 6 refuerzos, 4 novedades y 3 consolidaciones. Sin cuotas obligatorias.
+function dailyPick(p,s,now=Date.now()){
+ const A=available(p),h=s.steps,n=h.length,last=h[n-1],end=n===s.total-1;
+ // E: fácil, R: repaso, F: refuerzo, N: contenido nuevo del nivel.
+ const slot=n===0||end||last?.hard?'E':'ERFNRFERFNRFRNFRNFRE'[n];
+ const letters=ORDER.slice(0,p.lv+1),cur=ORDER[p.lv],seen=k=>boxFor(p,k).d>0;
+ if(!n&&cur&&!seen(cur)&&!A.some(seen))return {k:cur,game:'model'};
+ const count=k=>h.filter(q=>q.k===k).length;
+ const active=k=>!!p.focus?.[k]?.active;
+ const retry=k=>p.focus?.[k]?.last===s.date&&active(k);
+ const focus=new Map(Object.values(p.focus||{}).filter(x=>x.active).map(x=>[x.target,x.mode]));
+ const fresh=new Set([cur,...LV[p.lv].s,...LV[p.lv].w.map(([w])=>'w:'+w)]);
+ const seed=Number(s.date.replaceAll('-',''))+n*13;
+ const ready=(!cur||seen(cur)),hasSyl=LV[p.lv].s.some(seen)||!LV[p.lv].s.length;
+
+ const hasEasy=A.some(k=>boxFor(p,k).b>=2&&!active(k));
+ function score(k,i){
+  const b=boxFor(p,k),easy=b.b>=2,letter=letters.includes(k),due=b.d&&b.d<=now;
+  let v=slot==='E'?(easy?50:0)+(letter?16:0)-k.length-Number(active(k))*40:
+   slot==='F'&&(focus.has(k)||active(k))?65+priority(p,k,now):
+   slot==='N'&&!seen(k)?(fresh.has(k)?60:30):
+   due?30+priority(p,k,now):seen(k)?12:8;
+  if(!n&&!easy&&letter)v+=(letters.length-i)/letters.length;
+  if(slot==='E'&&hasEasy&&!easy)v-=60;
+  if(fresh.has(k)&&!seen(k)){
+   if(k===cur&&last?.game==='model')return 200;
+   if((!ready&&k!==cur)||(k.startsWith('w:')&&!hasSyl))return -500;
+  }
+  if(slot==='F'&&!focus.size&&due)v+=6;
+  if(slot!=='F'&&last&&active(last.k)&&active(k))v-=45;
+  if(!seen(k)&&!due&&slot!=='N'&&!letter)v-=k.length;
+  if(last?.game==='build'&&k.startsWith('w:')&&!wordPic(k))v-=30;
+  if(h.slice(-3).some(q=>q.k===k))v-=90;
+  if(last?.k===k)v-=150;
+  if(retry(k)&&count(k))v-=100;
+  if(last?.game==='hear'&&letter||last?.game==='build'&&k.startsWith('w:'))v-=5;
+  return v-count(k)*22+((i*37+seed*17)%101)/101
+ }
+ const k=A.map((k,i)=>[k,score(k,i)]).sort((a,b)=>b[1]-a[1])[0][0];
+ const mode=focus.get(k),word=k.startsWith('w:'),letter=letters.includes(k);
+ let game='hear';
+ if(word){
+  const w=k.slice(2),e=wordPic(w);
+  if(e&&!LTX.has(w)&&ltDis(w,e,p.lv).length>=2&&mode!=='build'&&(mode==='read'||last?.game==='build'||slot==='E'||n%2))game='match';
+  else game='build'
+ }else if(letter){
+  if(last?.game==='hear'||(slot==='E'&&n&&last?.game!=='visual'))game='visual';
+  if(slot==='F'&&focus.has(k))game=mode==='visual'?'visual':'hear';
+  if(!focus.has(k)&&!end&&last?.game==='visual'&&n%3!==0&&(GL[k]||GM[k]))game='trace';
+  if(A.length===1)game=(seen(k)&&!h.some(q=>q.game==='model')?['visual','trace','hear','visual']:['model','visual','trace','hear'])[n]
+ }else if(slot==='F'&&mode==='hear')game='hear';
+ else if((mode==='build'||last?.game==='hear'||n%3===0)&&slot!=='E')game='build';
+ return {k,game}
+}
+function dailyCard(p){
+ const s=dailyState(p),n=s.steps.length,done=n>=s.total;
+ const msg=done?'¡Sesión completada!':n?'¡Ya llevas '+n+' de '+s.total+'!':p.lv<5?'¡Vamos con la '+ORDER[p.lv]+'!':p.focus&&Object.values(p.focus).some(v=>v.active)?'Hoy practicamos a tu ritmo':'¡A descubrir '+(LV[p.lv].x?'nuevas palabras':'la '+ORDER[p.lv])+'!';
+ return `<section class="daily" data-day="${s.date}" aria-labelledby="dailyTitle"><h2 id="dailyTitle">Tu sesión de hoy</h2>
+ <strong>${msg}</strong><span>${done?'¡Puedes seguir jugando!':'Unos '+Math.max(1,Math.round(s.total/3))+' min'}</span>
+ <div role="progressbar" aria-label="Sesión de hoy" aria-valuemin="0" aria-valuemax="${s.total}" aria-valuenow="${n}">${Array.from({length:s.total},(_,i)=>'<i'+(i<n?' class="filled"':'')+'></i>').join('')}</div>
+ <button onclick="${done?'practice()':'dailyPlay()'}">${icf('play',20)} ${done?'Jugar libremente':n?'Continuar':'Comenzar'}</button></section>`
+}
+// Una tableta puede quedar abierta durante la noche.
+function refreshDaily(){
+ const card=document.querySelector('.daily');
+ if(card&&card.dataset.day!==key()&&pr())card.outerHTML=dailyCard(pr())
+}
+document.addEventListener('visibilitychange',refreshDaily);
+setInterval(refreshDaily,60000);
+function dailyPlay(){
+ const p=pr(),s=dailyState(p),n=s.steps.length;
+ if(n>=s.total)return home();
+ if(chk())return;
+ NAV.f=null;PROG.v=n/s.total;
+ const {k,game}=dailyPick(p,s),w=k.slice(2),pic=k.startsWith('w:')?wordPic(w):'';
+ let finished=false,stored=false;
+ // Si sale durante la felicitación o antes de pulsar «Siguiente», ya cuenta.
+ const checkpoint=ok=>{
+  if(stored||pr()?.id!==p.id||key()!==s.date)return;
+  const live=dailyState(pr());
+  if(live.steps.length!==n)return;
+  const hard=ok===false||(!['trace','model'].includes(game)&&!pr().learn?.[k]?.run);
+  live.steps.push({k,game,hard});pr().today=live;stored=true;save()
+ };
+ const next=ok=>{
+  if(finished||pr()?.id!==p.id)return;
+  finished=true;
+  checkpoint(ok);
+  if(stored&&key()===s.date&&pr().today?.steps.length<pr().today.total)return dailyPlay();
+  PROG.v=null;home()
+ };
+ next.checkpoint=checkpoint;
+ if(game==='model')return level(p.lv,()=>next());
+ if(game==='trace')return itemTrace(k,next,(p.tz==='m'&&!!GM[k])||!GL[k]);
+ if(game==='visual')return letterPair(k,next);
+ if(game==='match')return (n%2?itemMatch:itemMatchW)(w,pic,next);
+ if(game==='build')return k.startsWith('w:')?itemBuild(w,pic,next):itemBuild(k,'',next,{syl:1});
+ return ORDER.includes(k)?itemChoose(p.lv,next,k):itemSylChoose([k],sylsTo(p.lv),next)
+}
+function letterPair(k,next){
+ const pool=ORDER.slice(0,Math.max(3,pr().lv+1)),pair={b:'d',d:'b',p:'q',q:'p'}[k];
+ const others=shuf(pool.filter(x=>x!==k)).sort((a,b)=>Number(b===pair)-Number(a===pair));
+ const opts=shuf([k,...others.slice(0,2)]),start=Date.now(),seen=new Set();
+ const my=draw(BACK+`<div class="stage"><h2>Busca su minúscula</h2><div class="word">${cap(k)}</div>
+ <div class="grid" style="grid-template-columns:repeat(3,1fr)">${opts.map((x,i)=>'<button class="k" id="pair'+i+'">'+x+'</button>').join('')}</div><div class="fb" id="fb"></div></div>`);
+ let errors=0,wrong,done=false;
+ opts.forEach((x,i)=>$('#pair'+i).onclick=async()=>{
+  if(done)return;
+  if(k!==x){wrong??=x;cxRec(k,x,'',seen);errors++;fb(HINT[k]||'Mira la forma de la letra');
+   if(errors>=2)$('#pair'+opts.indexOf(k)).classList.add('hint');return}
+  done=true;rec(k,true,{start,mode:'visual',wrong,errors,help:+(errors>0)});next.checkpoint?.(!errors);star();await snd(k);
+  if(my===T)next(!errors)
+ })
+}
 function home(){AD=0;NAV.f=null;PROG.v=null;const p=pr();if(!p)return profiles();if(p.md)return docHome();UNL=0;hdr();const n=dueList().length,L=LV[p.lv],st=streak(p),nx=L.x?L.u:'la letra '+cap(L.g);
  draw(`<div class="hm"><div class="hm-l"><div class="hm-hello in"><div class="hm-mas">${MAS}</div><div><h2>¡Hola, ${p.n}!</h2><p>${st>1?`${ic('zap',14)} ${st} días seguidos`:'¿Seguimos aprendiendo?'}</p></div></div>
-<button class="hm-a go in" data-a="hapr" data-t="Aprender" style="animation-delay:.08s" onclick="level(${p.lv})"><span class="ib2">${icf('play',24)}</span><div><b>Aprender</b><small>${p.st||p.lv?'Seguimos con':'Empezamos con'} ${nx}</small></div>${ic('chev',22)}</button></div><div class="hm-r">
+${dailyCard(p)}<button class="hm-a go in" data-a="hapr" data-t="Aprender" style="animation-delay:.08s" onclick="level(${p.lv})"><span class="ib2">${icf('play',24)}</span><div><b>Aprender</b><small>${p.st||p.lv?'Seguimos con':'Empezamos con'} ${nx}</small></div>${ic('chev',22)}</button></div><div class="hm-r">
 <button class="hm-a in" data-a="hpra" data-t="Practicar. Juega con lo que ya sabes" style="animation-delay:.16s" onclick="practice()"><span class="ib2">${ic('target',24)}</span><div><b>Practicar</b><small>Juega con lo que ya sabes</small></div>${ic('chev',22)}</button>
 ${n?`<button class="hm-a rv in" data-a="hrep" data-t="Repasar" style="animation-delay:.24s" onclick="review()"><span class="ib2">${ic('refresh',24)}</span><div><b>Repasar</b><small>${n} ${n==1?'elemento':'elementos'} por repasar</small></div>${ic('chev',22)}</button>`:''}
 <div class="hm-g in" style="animation-delay:.32s"><button class="hm-s" onclick="album()">${ic('image',22)}Mi álbum</button><button class="hm-s" onclick="map()">${ic('map',22)}Mapa de letras</button></div>
 <button class="hm-tz in" style="animation-delay:.4s" onclick="adults()">${ic('lock',16)} Zona del tutor${hmWarn()?'<i class="bkdot red" role="img" aria-label="Aviso importante en la zona del tutor"></i>':bkDue()?'<i class="bkdot" role="img" aria-label="Copia de seguridad pendiente"></i>':''}</button></div></div>`);spkAdd()}
-function dueList(){const n=Date.now(),p=pr();return [...Object.entries(p.s||{}).filter(([k,v])=>v.d<=n).map(x=>x[0]),...Object.entries(p.ws||{}).filter(([k,v])=>v.d<=n).map(x=>'w:'+x[0])]}
-function review(){const D=dueList(),ks=shuf([...shuf(D.filter(k=>k[1]!=':')).slice(0,4),...shuf(D.filter(k=>k[1]==':')).slice(0,3)]),all=sylsTo(pr().lv);let n=0;
+function dueList(){
+ const n=Date.now(),p=pr(),allowed=new Set([...available(p),...hfAv(p).map(x=>'w:'+x.w)]);
+ return [...allowed].filter(k=>{const x=boxFor(p,k);return x.d<=n&&(k.startsWith('w:')?p.ws?.[k.slice(2)]:p.s?.[k])})
+  .sort((a,b)=>priority(p,b,n)-priority(p,a,n))
+}
+function review(){const D=dueList(),ks=shuf([...D.filter(k=>k[1]!=':').slice(0,4),...D.filter(k=>k[1]==':').slice(0,3)]),all=sylsTo(pr().lv);let n=0;
  const nx=()=>{if(n>=ks.length)return draw(BACK+'<div class="stage"><div class="pic">🌟</div><h2>¡Repaso hecho!</h2><div class="row"><button class="btn" onclick="home()">Inicio</button></div></div>');
-  const k=ks[n++];k.startsWith('w:')?(SOLA()?ltSolo(k.slice(2),nx):itemRead(k.slice(2),wordPic(k.slice(2)),()=>nx())):ORDER.includes(k)?itemChoose(pr().lv,nx,k):itemSylChoose([k],all,nx)};nx()}
+  warm(ks[n++],nx,pr().lv,all)};nx()}
 function adults(){needPin(()=>{try{panel(0)}catch(e){fb('Error: '+e.message,'no')}})}
 /* Zona del tutor con pestañas */
 let PT=0;
@@ -1511,7 +1745,7 @@ let pend=null;
 const iv=(x,a=0,b=1e9)=>Math.max(a,Math.min(b,x|0)),ia=a=>(Array.isArray(a)?a:[]).slice(0,10).map(x=>x|0);
 /* Fase 5: subniveles de la historia de niveles (hx) y tipos de pregunta inferenciales (cn); ver hxGet y cqRec */
 const HXS=['son','sil','pal','fra'],CQINF=new Set(),DAY=x=>/^\d{4}-\d\d-\d\d$/.test(String(x));
-function cleanX(p){const o={};if(p.ft=='l'||p.ft=='i')o.ft=p.ft;
+function cleanX(p){const o=cleanAdaptive(p);if(p.ft=='l'||p.ft=='i')o.ft=p.ft;
  const X=p.cx;if(X&&typeof X=='object'){const e=Object.entries(X).filter(([k,v])=>/^[^>]{1,30}>[^>]{1,30}$/.test(k)&&+v>0).map(([k,v])=>[k.slice(0,40),Math.max(1,Math.min(999,v|0))]);if(e.length)o.cx=Object.fromEntries(e.sort((a,b)=>b[1]-a[1]).slice(0,CXN))}
  const H=p.hx;if(H&&typeof H=='object'){const G=new Set(LV.map(l=>l.g)),e=Object.entries(H).filter(([k,v])=>G.has(k)&&v&&typeof v=='object').map(([k,v])=>{const q={};if(DAY(v.b))q.b=v.b;if(DAY(v.d))q.d=v.d;q.t={};
    HXS.forEach(s=>{if(v.t&&+v.t[s]>0)q.t[s]=iv(v.t[s],1,99)});['r','k'].forEach(f=>{const a=(Array.isArray(v[f])?v[f]:[]).filter(s=>HXS.includes(s));if(a.length)q[f]=[...new Set(a)]});return[k,q]});if(e.length)o.hx=Object.fromEntries(e)}
@@ -1540,6 +1774,12 @@ function mergeP(a,b,rz){a=cleanP(a);b=cleanP(b);const[N,O]=(a.mt||0)>=(b.mt||0)?
   mx=(x,y)=>Object.fromEntries(Object.keys(Object.assign({},y,x)).map(k=>[k,Math.max(+x[k]||0,+y[k]||0)])),
   big=f=>(x,y)=>(+y[f]||0)>(+x[f]||0)?y:x,nw=x=>x;
  o.d=M(N.d,O.d,mx);o.er=M(N.er,O.er,mx);const pt=v=>(+(v&&v.d)||0)-(INT[v&&v.b|0]||0),lat=(x,y)=>pt(y)>pt(x)?y:x;o.s=M(N.s,O.s,lat);o.ws=M(N.ws,O.ws,lat);
+ o.learn=M(N.learn,O.learn,big('at'));o.focus=M(N.focus,O.focus,big('at'));
+ for(const [k,f] of Object.entries(o.focus)){
+  if([N,O].some(q=>!q.focus?.[k]&&q.learn?.[f.target]?.at>f.at))delete o.focus[k]
+ }
+ const aDay=N.today,bDay=O.today;
+ if(bDay&&(!aDay||bDay.date>aDay.date||(bDay.date===aDay.date&&bDay.steps.length>aDay.steps.length)))o.today=bDay;
  o.cf=M(N.cf,O.cf,nw);Object.keys(o.cf).forEach(k=>{const x=(N.cf||{})[k],y=(O.cf||{})[k],S=o.s[k];let c=x&&y?(pt((O.s||{})[k])>pt((N.s||{})[k])?y:x):x||y;if(S&&!(S.b|0)&&c.c){c=Object.assign({},c);delete c.c}o.cf[k]=c});
  {const lzW=(X,Y)=>(X.lz||0)>(Y.mt||0),H=lzW(N,O)?N:lzW(O,N)?O:(O.lv>N.lv?O:N);o.lv=H.lv;delete o.pg;delete o.al;if(H.pg)o.pg=H.pg;if(H.al)o.al=H.al;
   o.st=Math.max(+N.st||0,+O.st||0);if(N.lz||O.lz)o.lz=Math.max(N.lz||0,O.lz||0)}
@@ -1732,7 +1972,7 @@ function itemTrace(u,d,lc){if(chk())return;const G=(lc?GM:GL)[u];if(!G)return d(
  let OX=0;try{const B=P.map(q=>q.getBBox()),x0=Math.min(...B.map(b=>b.x)),x1=Math.max(...B.map(b=>b.x+b.width));if(isFinite(x0)&&isFinite(x1)){OX=Math.round(((x0+x1)/2-50)*10)/10;sv.setAttribute('viewBox',OX+' 0 100 100')}}catch(e){}
  const pos=e=>{const r=sv.getBoundingClientRect();return[(e.clientX-r.left)/r.width*100+OX,(e.clientY-r.top)/r.height*100]},dist=(q,a)=>Math.hypot(q[0]-a.x,q[1]-a.y);
  const mk=()=>{$('#st').innerHTML=S.map((A,j)=>j<=cur?'':`<circle cx="${A[0].x}" cy="${A[0].y}" r="2.6" fill="#CBD9E8" stroke="#1E293B" stroke-opacity=".4" stroke-width=".5"/>`).join('')+S.map((A,j)=>j!=cur?'':`<circle class="${j==cur?'pu':''}" cx="${A[0].x}" cy="${A[0].y}" r="4.6" fill="${j==cur?'#F59E0B':'#CBD9E8'}"/><text x="${A[0].x}" y="${A[0].y}" font-size="5.5" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#1E293B">${j+1}</text>`).join('')};
- const fin=()=>{mk();const acc=on/Math.max(1,tot);star();fb(acc>.75?'':'Prueba otra vez más despacio 😊','ok');snd(u);$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d()};
+ const fin=()=>{mk();d.checkpoint?.(true);const acc=on/Math.max(1,tot);star();fb(acc>.75?'':'Prueba otra vez más despacio 😊','ok');snd(u);$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d()};
  mk();inst('w','Repasa la letra con el dedo, empezando por el punto amarillo.').then(()=>{if(my===T)snd(u)});
  sv.onpointerdown=e=>{if(cur>=G.length)return;const q=pos(e);if(dist(q,S[cur][k])>R*1.6)return;act=true;sv.setPointerCapture(e.pointerId);pts=[q];ln=document.createElementNS('http://www.w3.org/2000/svg','polyline');ln.setAttribute('fill','none');ln.setAttribute('stroke','#14B8A6');ln.setAttribute('stroke-width','5');ln.setAttribute('stroke-linecap','round');ln.setAttribute('stroke-linejoin','round');$('#tr').appendChild(ln)};
  sv.onpointermove=e=>{if(!act)return;const q=pos(e),A=S[cur];pts.push(q);ln.setAttribute('points',pts.map(v=>v.join(',')).join(' '));
@@ -1912,7 +2152,7 @@ function progreso(p){
   v=(p.vl||[]).slice(-1)[0],ev=(p.ev||[]).slice(-1)[0],A=accSum(accDays(p,14)),sub=pgTxt(p),
   sa=(b,l)=>`<div><b>${b}</b><span>${l}</span></div>`,
   cxp=(t,a)=>a.length?`<p class="lnote" style="margin:8px 0 0"><b>${t}:</b> ${a.map(esc).join(' · ')}</p>`:'',
-  CXL=cxp('Confunde',cxTxt(p))+cxp('Palabras que confunde',cxTxt(p,'w:'))+cxp('Al formar palabras',cxTxt(p,'d:')),
+  CXL=cxp('Práctica recomendada tras varios fallos',focusText(p))+cxp('Confunde',cxTxt(p))+cxp('Palabras que confunde',cxTxt(p,'w:'))+cxp('Al formar palabras',cxTxt(p,'d:')),
   HH=hxHelp(p,30).slice(0,3),CN=(p.cn&&p.cn.l)||cnDer(p).l,EI=evInf(p),RP=rdPpm(p);
  const top=`<div class="pv"><b>Nivel ${p.lv+1} de ${LV.length} · ${esc(LV[p.lv].g)}</b><span>${p.lv} ${p.lv==1?'superado':'superados'}</span></div><div class="bar pvb"><i style="width:${Math.max(pc,3)}%"></i></div>
 ${sub?`<p class="pvs">Subnivel en curso: ${sub}${DOC()?' · <button class="lnk2" onclick="sure(this,skipSub)">Saltar este subnivel</button>':''}</p>`:''}
@@ -1934,7 +2174,7 @@ ${R.length?R.map(({l,i,x})=>{const t=x.t||{},dd=hxDays(x),hp=HXS.some(k=>(t[k]||
  return `<div class="au" style="grid-template-columns:1fr auto"><span><b>${i+1}. ${esc(l.x?l.u:l.g)}</b><br><small>${x.d?'Superado el '+dm(x.d)+(dd!=null?' · '+(dd==0?'el mismo día':dd+(dd==1?' día':' días')):''):x.b?'Empezado el '+dm(x.b)+' · en curso':''}${ts?' · '+ts:''}</small></span><span style="text-align:right;font-size:.8rem">${[hp?'<b style="color:var(--help)">Con ayuda</b>':'',rb?'Listón rebajado: '+x.r.map(sc).join(', '):'',sk?'Saltado por el tutor: '+x.k.map(sc).join(', '):''].filter(Boolean).join('<br>')}</span></div>`}).join(''):'<p>Aún no hay historia: se empieza a guardar a partir de ahora, al avanzar de nivel.</p>'}</div>`)}
 function pracW(k){AD=2;let n=0;const all=sylsTo(pr().lv),nx=()=>{if(n++>=4){panel(0);return}ORDER.includes(k)?itemChoose(pr().lv,nx,k):itemSylChoose([k],all,nx)};nx()}
 /* Versión, instrucciones habladas, palabras frecuentes, notas, aula e informe */
-const VER='3.46 · 19 dic 2026';
+const VER='3.47 · Sesión diaria';
 function acc1(ok){const p=pr();if(!p)return;const D=(p.d=p.d||{}),k=key(),r=D[k]=D[k]||{t:0,s:0};r.a=(r.a||0)+1;if(ok)r.o=(r.o||0)+1}
 function accDays(p,n){return[...Array(n)].map((_,i)=>{const x=new Date();x.setDate(x.getDate()-(n-1-i));const r=(p.d||{})[key(x)]||{},a=r.a||0,o=r.o||0;return{d:x.getDate(),a,o,p:a>=5?Math.round(o/a*100):null}})}
 function accSum(D){const w=arr=>{const a=arr.reduce((s,d)=>s+d.a,0),o=arr.reduce((s,d)=>s+d.o,0);return a>=10?Math.round(o/a*100):null};return{cur:w(D.slice(7)),prev:w(D.slice(0,7))}}
@@ -1969,7 +2209,7 @@ async function shareBk(){const name='lectori-copia-'+key()+'.json',txt=JSON.stri
   catch(e){if(e&&e.name=='AbortError')return;expo();fb('No se pudo compartir; la copia se ha descargado.','no')}}
  else{expo();fb('Este navegador no permite compartir; la copia se ha descargado.','no')}}
 function bkNow(){shareBk()}
-function wrec(w,ok){const p=pr();if(!p)return;const E=p.er=p.er||{},k='w:'+w,r=E[k]||{a:0,e:0};r.a++;if(!ok)r.e++;E[k]=r;const ws=p.ws=p.ws||{},x=ws[w]||{b:0,d:0};x.b=ok?Math.min(x.b+1,5):0;x.d=Date.now()+INT[x.b];ws[w]=x;acc1(ok);save()}
+function wrec(w,ok,opt){const p=pr();if(!p)return;const E=p.er=p.er||{},k='w:'+w,r=E[k]||{a:0,e:0};r.a++;if(!ok||opt?.errors)r.e++;E[k]=r;acc1(observe(p,'w:'+w,ok,opt));save()}
 async function chkVer(){fb('Comprobando…');try{const r=await fetch(location.pathname,{cache:'no-store'}),t=await r.text(),m=t.match(/const VER='([^']+)'/);if(m&&m[1]!==VER)fb('Hay una versión nueva ('+m[1]+'). Pulse «Actualizar ahora».');else fb('Tiene la última versión.','ok')}catch(e){fb('No se pudo comprobar. ¿Hay conexión a internet?','no')}}
 async function updNow(){try{for(const k of await caches.keys())await caches.delete(k);for(const g of await navigator.serviceWorker.getRegistrations())await g.unregister()}catch(e){}location.reload()}
 const gIn=()=>{try{return localStorage.getItem('arm')||'s'}catch(e){return 's'}};
@@ -2223,7 +2463,7 @@ function dupOk(){let ok=[];try{ok=JSON.parse(localStorage.getItem(accountKey('le
 function dupWarn(){if(!DOC())return'';const L=dupList();return L.length?`<div class="pg-bk" role="status"><span class="ib">${ic('info',20)}</span><div style="flex:1;min-width:0"><b>Alumnos con el mismo nombre</b><small>${L.map(a=>esc(a[0])+' ('+a.length+')').join(', ')}. Puede que sea el mismo niño creado en dos dispositivos: si es así, borre el que sobre.</small></div><button class="btn alt sm" onclick="dupOk()">Son distintos</button></div>`:''}
 function sure(b,f){if(b.dataset.s)return f();b.dataset.s=1;b.textContent='¿Seguro? Pulsa otra vez'}
 /* Reiniciar progreso (fase 5b: todo el progreso; se conservan días de uso, velocidad, evaluaciones, lecturas, relecturas, notas y ajustes) */
-function resetP(){const p=pr();bkSafe('Antes de reiniciar el progreso de '+p.n,null,()=>{p.lv=0;p.st=0;p.s={};p.er={};['cf','hx','ws','lm','cx','cn','cq','cqn','dk','hf','pa','pg','al','lz'].forEach(k=>delete p[k]);p.rz=Date.now();save();home()})}
+function resetP(){const p=pr();bkSafe('Antes de reiniciar el progreso de '+p.n,null,()=>{p.lv=0;p.st=0;p.s={};p.er={};['learn','focus','today','cf','hx','ws','lm','cx','cn','cq','cqn','dk','hf','pa','pg','al','lz'].forEach(k=>delete p[k]);p.rz=Date.now();save();home()})}
 function delP(){if(P.c<0)return;const q=P.ps[P.c];if(!q)return;bkSafe('Antes de borrar a '+q.n,null,()=>{const i=P.ps.indexOf(q);if(i<0)return;if(q.id)(P.del=P.del||{})[q.id]=Date.now();P.ps.splice(i,1);P.c=-1;save();profiles()})}
 function map(){AD=0;const p=pr(),n=Math.min(p.lv,LV.length),pc=Math.round(n/LV.length*100),ok=new Set(domS(p).ok),nd=LV.slice(0,n).filter(l=>ok.has(l.x?l.s[0]:l.g)).length;hdr();
  const tile=(l,i)=>{const d=i<p.lv&&ok.has(l.x?l.s[0]:l.g);return i<p.lv?`<button class="ab-k${d?' dom':''}" style="--c:${COL[i%6]}" onclick="level(${i})" aria-label="${l.g}: ${d?'la dominas':'superada'}. Volver a jugarla">${l.g}${d?'<i class="ab-st" aria-hidden="true">★</i>':''}</button>`:i==p.lv?`<button class="ab-k cur" onclick="level(${i})" aria-label="${l.g}: la estás aprendiendo">${l.g}</button>`:`<span class="ab-k off" role="img" aria-label="Por aprender">?</span>`};
@@ -2243,13 +2483,13 @@ const subLen=g=>g.ln||({son:5+((pr().tz||'2')=='2'?2:1),sil:7,pal:((g.rw||[]).le
 const pgTxt=p=>{const g=p.pg;return g&&g.i==p.lv&&SUBN[g.s]?SUBN[g.s]+' · ejercicio '+Math.min((g.k||0)+1,subLen(g))+' de '+subLen(g):''};
 const KW={a:['abeja','🐝'],e:['elefante','🐘'],i:['isla','🏝️'],o:['oso','🐻'],u:['uva','🍇'],h:['helado','🍦'],k:['koala','🐨'],w:['wifi','📶'],x:['xilófono','🎼'],ñ:['ñu','🐃']};
 function keyW(L){const A=LV.flatMap(l=>l.w),f=t=>A.find(([w,pc])=>pc&&t(w));if(L.x)return L.w.find(([w,pc])=>pc)||L.w[0]||null;return KW[L.u]||f(w=>units(w)[0]===L.u)||f(w=>units(w).includes(L.u))||null}
-function level(i){const L=LV[i],u=L.u,p=pr(),g=(i==p.lv&&p.pg&&p.pg.i==i&&SUBN[p.pg.s])?p.pg:null,kw=keyW(L),KU=kw?units(kw[0]):[],s0=L.s[0];
+function level(i,afterModel){const L=LV[i],u=L.u,p=pr(),g=(!afterModel&&i==p.lv&&p.pg&&p.pg.i==i&&SUBN[p.pg.s])?p.pg:null,kw=keyW(L),KU=kw?units(kw[0]):[],s0=L.s[0];
  const my=draw(BACK+`<div class="stage li"><p class="lit">${L.x?'Nuevo reto':'Letra nueva'}</p><button class="lbig${L.x?' x':''}" id="lb" aria-label="Escuchar">${L.x?u:cap(u)+' '+u}</button>${kw?`<button class="kw" id="kw" aria-label="Palabra: ${kw[0]}"><span class="kwp">${kw[1]||''}</span><span class="kww">${KU.map(c=>`<span class="${!L.x&&c===u?'k1':''}">${c}</span>`).join('')}</span></button>`:''}${g?`<p class="lres">Lo dejaste en: ${pgTxt(p)}</p>`:''}<div class="acts"><div class="row lact"><button class="btn" id="go">${g?'Continuar':'Empezar'}</button></div>${g?'<button class="lnk" id="rs">Empezar de nuevo</button>':''}</div></div>`);
  const lit=b=>{const e=$('#lb');if(e)e.classList[b?'add':'remove']('on')},one=()=>L.x?(s0?say('s:'+s0,s0,.7):Promise.resolve()):sndL(u);
  const model=async()=>{fb('Escucha cómo lo digo yo.');lit(1);await one();await wait(350);if(my!==T)return;if(kw)await wd(kw[0]);lit(0);if(my===T)fb('Ahora dilo conmigo: pulsa 🗣️')};
  const withMe=async()=>{for(let n=0;n<2;n++){if(my!==T)return;fb(n?'Otra vez, juntos…':'Dilo conmigo, a la vez…');lit(1);await one();lit(0);await wait(800)}if(my===T)fb('¡Muy bien! Ahora tú solo. Cuando quieras, pulsa '+(g?'Continuar':'Empezar')+'.','ok')};
  $('#lb').onclick=model;if(kw)$('#kw').onclick=()=>wd(kw[0]);
- $('#go').onclick=()=>run(i,!!g);if(g)$('#rs').onclick=()=>{delete p.pg;save();run(i)};if(!g)model()}
+ $('#go').onclick=afterModel||(()=>run(i,!!g));if(g)$('#rs').onclick=()=>{delete p.pg;save();run(i)};if(!g)model()}
 /* ---- v2.5: repaso espaciado de palabras, calentamiento, parejas confundibles, pseudopalabras y apoyo ---- */
 const CONF=[['b','d','p','q'],['m','n']];
 /* v3.7: pista de forma para las letras que se confunden (se dice tras un error entre ellas) */
@@ -2267,8 +2507,15 @@ const BADW=/(put|pene|pito|cul|tet|cono|cac|pip|paj|cag|jod|mier|cip)/;
 const PSW={5:["alol", "elil", "elul", "lole", "olel"],6:["alam", "amim", "emlo", "emul", "ilmi", "umil"],7:["ases", "esil", "lisu", "sili", "sime", "usil"],8:["ensu", "enus", "nolo", "osun", "unim"],9:["hahu", "heme", "hole", "noho", "soha"],10:["alad", "doso", "ided", "luda", "midi", "udse"],11:["difa", "folu", "fonu", "fosu", "hofu", "mefa"],12:["elpu", "ompu", "ospe", "pihu", "uspu"],13:["dite", "hotu", "osto"],14:["enru", "irar", "lure", "neri", "radi", "remu"],15:["adbe", "buno", "edbu", "hobo", "ombo", "ribo"],16:["duva", "envi", "esvo", "fuva", "livu", "vehi"],17:["asñi", "leñe", "luñi", "niñe", "ñiva", "ñovi"],18:["anyi", "duya", "seyu", "yefi", "yiye"],19:["omca", "peco"],20:["fizu", "yuze", "zabe", "zabi", "zave", "zefe"],21:["buqui", "huque", "queni", "queti", "quihe", "siqui"],22:["cigo", "guba", "idgo", "nuga", "sagu"],23:["cogi", "jamo", "japa", "neju", "sege"],24:["ezlla", "llefe", "llovu", "nolle", "telle", "ñolle"],25:["cheji", "ezchi", "peche", "rochu"],26:["jeki", "kalli", "kini", "koda", "llaku", "veki"],27:["chewi", "guewa", "kuwi", "nawa", "wayu", "wege"],29:["olur", "urum"],30:["isne", "onmu", "onvi"],31:["idha", "idpo", "omod", "omus", "udzo", "umer"],32:["blito", "blubre", "bluse", "breme", "elblo", "onbre"],33:["bleclo", "crabri", "cruba", "irclo", "sacri", "socru"],34:["bifra", "cifri", "frobi", "jafli", "nafru", "odfro"],35:["begre", "glafro", "greku", "isgla", "wegra"],36:["draba", "madra", "sodro", "tradra", "truha"],37:["bruplo", "jepro", "noplu", "plaflo", "precru", "prupa"],42:["angüe", "bugüi", "güeda", "güello", "güeru", "güisu"],43:["amob", "amop", "apsi", "elec", "ipyu", "upto"]};
 function pseudo(i){const B=(PSW[i]||[]).filter(w=>!real().has(w));if(B.length)return B[rand(B.length)];const cur=LV[i].s,all=sylsTo(i);if(!cur.length||all.length<2)return'';for(let n=0;n<80;n++){const a=cur[rand(cur.length)],b=all[rand(all.length)],w=rand(2)?a+b:b+a;if(a!=b&&w.length>=4&&w.length<=6&&!real().has(w)&&!BADW.test(w))return w}return''}
 function prec(ok){const p=pr();if(!p)return;const q=p.pa=p.pa||{a:0,o:0};q.a++;if(ok)q.o++;acc1(ok);save()}
-function warmKeys(i){const cur=new Set([ORDER[i],...LV[i].s]);return shuf(dueList().filter(k=>!cur.has(k))).slice(0,2)}
-function warm(k,d,i,all){if(k.startsWith('w:')){const w=k.slice(2);if(SOLA())return ltSolo(w,()=>d());return itemRead(w,wordPic(w),()=>d())}if(ORDER.includes(k))return itemChoose(i,()=>d(),k);return itemSylChoose([k],all,()=>d())}
+function warmKeys(i){const cur=new Set([ORDER[i],...LV[i].s]);return dueList().filter(k=>!cur.has(k)).slice(0,2)}
+function warm(k,d,i,all){
+ const f=pr().focus?.[k];
+ if(f?.active){
+  if(f.mode==='visual'&&ORDER.includes(k))return letterPair(k,d);
+  if(f.mode==='build'&&!ORDER.includes(k))return k.startsWith('w:')?
+   itemBuild(k.slice(2),wordPic(k.slice(2)),d):itemBuild(k,'',d,{syl:1})
+ }
+ if(k.startsWith('w:')){const w=k.slice(2);if(SOLA())return ltSolo(w,()=>d());return itemRead(w,wordPic(w),()=>d())}if(ORDER.includes(k))return itemChoose(i,()=>d(),k);return itemSylChoose([k],all,()=>d())}
 /* ---- v2.6: palabras tocables, 3 opciones, relectura guiada y formas paralelas de velocidad ---- */
 const tapw=x=>x.replace(/[A-Za-zÁÉÍÓÚáéíóúñÑü]+/g,w=>`<span class="tw" data-w="${w.toLowerCase()}">${w}</span>`);
 const wireTaps=()=>{try{const e=app.querySelector('.txt');if(!e)return;const no=ev=>{ev.preventDefault();return false};e.oncontextmenu=no;e.onselectstart=no;
@@ -2374,12 +2621,12 @@ function bank(U,known,n){const ds=[];for(const u of shuf(U.slice())){if(ds.lengt
 function dkRec(w,ok){const p=pr();if(!p)return;const D=p.dk=p.dk||{},r=D[w]||{a:0,o:0,l:0};r.a++;if(ok)r.o++;r.l=ok?1:0;D[w]=r;save()}
 let lastD=null;
 function pickDx(L){const D=pr()&&pr().dk||{},c=L.w.map((x,k)=>[x[0],k]).filter(x=>units(x[0]).length>1),n=c.filter(x=>!(D[x[0]]&&D[x[0]].l)),z=n.length?n:c;return z.length?z[rand(z.length)][1]:-1}
-function itemChoose(i,d,f){if(chk())return;const known=ORDER.slice(0,i+1),pool=known.slice();for(let k=0;pool.length<3;k++)if(!pool.includes(ORDER[k]))pool.push(ORDER[k]);
+function itemChoose(i,d,f){if(chk())return;const start=Date.now();let help=0,errors=0,answered=false;const known=ORDER.slice(0,i+1),pool=known.slice();for(let k=0;pool.length<3;k++)if(!pool.includes(ORDER[k]))pool.push(ORDER[k]);
  const t=f||nextLetter(known),SN=new Set();let miss=false,nm=0;
- const g=CONF.find(a=>a.includes(t)),mates=g?g.filter(x=>x!==t&&pool.includes(x)&&!hom(x,t)):[],m1=shuf(mates).slice(0,mates.length>1&&Math.random()<.35?2:1),o=shuf([t,...m1,...dstr(t,pool,2-m1.length,m1)]);
+ const g=CONF.find(a=>a.includes(t)),mates=g?g.filter(x=>x!==t&&pool.includes(x)&&!hom(x,t)):[],m1=shuf(mates).sort((a,b)=>(pr().cx?.[t+'>'+b]||0)-(pr().cx?.[t+'>'+a]||0)).slice(0,mates.length>1&&Math.random()<.35?2:1),o=shuf([t,...m1,...dstr(t,pool,2-m1.length,m1)]);
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">¿Qué letra suena?</p><div class="row"><button class="ibtn snd" id="h" aria-label="Escuchar"><svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg></button></div><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">${o.map((u,k)=>`<button class="k" id="o${k}">${u}</button>`).join('')}</div><div class="fb" id="fb"></div></div>`);
- $('#h').onclick=()=>snd(t);inst('c','Toca la letra que suena.').then(()=>{if(my===T)snd(t)});
- o.forEach((u,k)=>$('#o'+k).onclick=async()=>{if(u==t){if(!miss)rec(t,true);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,u,'',SN);if(!miss){miss=true;rec(t,false)}nm++;const cf=CONF.find(a=>a.includes(t)&&a.includes(u));
+ $('#h').onclick=()=>{help++;snd(t)};inst('c','Toca la letra que suena.').then(()=>{if(my===T)snd(t)});
+ o.forEach((u,k)=>$('#o'+k).onclick=async()=>{if(answered)return;if(u==t){answered=true;rec(t,true,{start,help,errors,wrong:SN.size?[...SN][0].split('>')[1]:null,mode:'hear'});d.checkpoint?.(!miss);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,u,'',SN);miss=true;errors++;if(errors==2)help++;nm++;const cf=CONF.find(a=>a.includes(t)&&a.includes(u));
   if(cf&&HINT[t]){fb('Esa es la '+u+'. '+HINT[t],'no');await snd(u);await wait(250);if(my===T)await say('i:h'+t,HINT[t],.9)}else{fb('Esa es la '+u+'. Escucha la diferencia','no');await snd(u);await wait(350)}
   if(my!==T)return;if(nm>=2){const c=$('#o'+o.indexOf(t));if(c)c.classList.add('hint')}snd(t)}})}
 
@@ -2400,12 +2647,12 @@ function silWords(i){const ok=new Set(sylsTo(i)),cur=new Set(LV[i].s),seen=new S
 function itemSylIntro(i,d){if(chk())return;const L=LV[i].s;
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">Toca y escucha cómo se juntan los sonidos</p><div class="grid syg" style="--n:${Math.min(L.length,5)};--m:${Math.min(L.length,4)}">${L.map((s,k)=>`<button class="k sgk" id="y${k}">${synSp(s)}</button>`).join('')}</div><div class="row"><button class="btn" id="n">Seguir ➜</button></div></div>`);
  inst('si','Toca cada sílaba y escucha cómo se juntan los sonidos.');L.forEach((s,k)=>$('#y'+k).onclick=()=>lightSyl($('#y'+k),s,my));$('#n').onclick=()=>d()}
-function itemSylRead(s,d,rp){if(chk())return;if(SOLA()&&!rp)return rdFree(s,d,1);let t=0,dn=0,cf=0;const SR=window.SpeechRecognition||window.webkitSpeechRecognition,TM=(pr().rm||'t')!='m'||!SR;
+function itemSylRead(s,d,rp){if(chk())return;const start=Date.now();let help=0;if(SOLA()&&!rp)return rdFree(s,d,1);let t=0,dn=0,cf=0;const SR=window.SpeechRecognition||window.webkitSpeechRecognition,TM=(pr().rm||'t')!='m'||!SR;
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">Lee la sílaba</p><div class="grid" style="grid-template-columns:1fr;margin-top:12px"><button class="k sy sky" id="sy">${synSp(s)}</button></div><div class="fb" id="fb">Toca la sílaba para ver y oír los sonidos. Luego dila tú.</div><div class="acts">${EVB(TM)}<div class="row" id="nx"></div></div></div>`);
- const swap=()=>{if(rp)return false;const A=altSyl(s);if(!A)return false;dn=1;rec(s,false);evOff();fb('Bien. Ahora lee esta otra, sin ayuda.');setTimeout(()=>{if(my===T)itemSylRead(A,d,1)},1100);return true};
- const lit=()=>lightSyl($('#sy'),s,my),nxt=async(ok,a)=>{if(dn)return;dn=1;rec(s,ok);evOff();if(a){await wait(450);if(my===T)d(ok);return}$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(ok)},
+ const swap=()=>{if(rp)return false;const A=altSyl(s);if(!A)return false;dn=1;rec(s,false,{start,errors:t,help:help+t,mode:"read"});evOff();fb('Bien. Ahora lee esta otra, sin ayuda.');setTimeout(()=>{if(my===T)itemSylRead(A,d,1)},1100);return true};
+ const lit=()=>lightSyl($('#sy'),s,my),nxt=async(ok,a)=>{if(dn)return;dn=1;rec(s,ok,{start,errors:t,help:help+t,mode:"read"});evOff();if(a){await wait(450);if(my===T)d(ok);return}$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(ok)},
   adult=()=>{$('#nx').innerHTML='<button class="btn" id="y">Lo dijo bien ✔</button><button class="btn alt" id="h2">Necesita ayuda</button>';$('#y').onclick=()=>{star();fb('');nxt(true,1)};$('#h2').onclick=async()=>{await lit();nxt(false)}};
- $('#sy').onclick=lit;$('#hear').onclick=lit;inst('sr','Lee la sílaba en voz alta. Toca la sílaba si quieres oír los sonidos.');
+ $('#sy').onclick=$('#hear').onclick=()=>{help++;lit()};inst('sr','Lee la sílaba en voz alta. Toca la sílaba si quieres oír los sonidos.');
  if(TM){fb('Lee en voz alta. El tutor valida si lo ha leído bien.');$('#ok2').onclick=()=>{if(dn)return;if(t&&swap())return;if(t&&!cf&&!rp){cf=1;fb('Bien. Ahora léela otra vez, sin ayuda.');return}evOff();if(!t||cf)star();fb('');nxt(rp?!t:(!!cf||t<2),1)};$('#ko2').onclick=async()=>{t++;cf=0;if(t<2){fb('Vamos otra vez. Escucha los sonidos','no');await lit();fb('Ahora tú.')}else{fb('Vamos juntos','no');await lit();if(my===T)nxt(false)}};return}
  $('#mic').onclick=()=>{const r=new SR();r.lang='es-ES';r.maxAlternatives=5;try{speechSynthesis.cancel()}catch(e){}stopA();fb('Te escucho… 👂');
   const on=async e=>{if(my!==T)return;const a=[...e.results[0]].flatMap(x=>norm(x.transcript).split(' '));
@@ -2421,25 +2668,25 @@ function playWordSyl(parts,i){
  const strong=/^r[aeiou]$/.test(unacc(x))&&(i===0||/[nls]$/.test(parts[i-1]));
  return say('s:'+(strong?'r':'')+x,x,.7)
 }
-function itemSylWord(c,d){if(chk())return;const [w,pic,SY]=c,known=sylsTo(pr().lv),SN=new Set();let pos=0,bad=false,ab=false;
+function itemSylWord(c,d){if(chk())return;const start=Date.now();let help=0,errors=0;const [w,pic,SY]=c,known=sylsTo(pr().lv),SN=new Set();let pos=0,bad=false,ab=false;
  const ds=[];for(const y of shuf(SY.slice())){if(ds.length>=2)break;const x=dstrS(y,known,1,[...SY,...ds],1)[0];if(x)ds.push(x)}for(const x of shuf(known.slice())){if(ds.length>=2)break;if(!SY.includes(x)&&!ds.includes(x))ds.push(x)}
  const pool=shuf([...SY,...ds]);
  const my=draw(BACK+`<div class="stage"><div class="pic">${pic||''}</div><div class="word">${SY.map((x,i)=>`<span class="slot sks" id="s${i}" style="width:auto;padding:0 10px"></span>`).join('')}</div><div class="grid" style="grid-template-columns:repeat(${Math.min(pool.length,4)},1fr)">${pool.map((x,i)=>`<button class="k sk sk4" id="k${i}">${x}</button>`).join('')}</div><div class="row"><button class="ibtn snd" id="hear" aria-label="Escuchar"><svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg></button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div></div>`);
- $('#hear').onclick=()=>wd(w);inst('sw','Escucha la palabra y ordena las sílabas para formarla.').then(()=>{if(my===T)wd(w)});
+ $('#hear').onclick=()=>{help++;wd(w)};inst('sw','Escucha la palabra y ordena las sílabas para formarla.').then(()=>{if(my===T)wd(w)});
  pool.forEach((x,i)=>$('#k'+i).onclick=async()=>{if(pos>=SY.length)return;const b=$('#k'+i);
-  if(x===SY[pos]){$('#s'+pos).textContent=x;if(!bad)rec(x,true);bad=false;pos++;b.disabled=true;playWordSyl(SY,pos-1);
-   if(pos===SY.length){star();fb('');await wait(900);if(my!==T)return;await wd(w);if(my!==T)return;$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(!ab)}}
-  else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(SY[pos],x,'d:',SN);if(!bad){bad=true;ab=true;rec(SY[pos],false)}fb('¡Casi! Prueba con otra sílaba','no')}})}
-function itemSylFind(c,d){if(chk())return;const [w,pic,SY]=c,t=SY[0],all=sylsTo(pr().lv),SN=new Set();let miss=false;
+  if(x===SY[pos]){$('#s'+pos).textContent=x;if(!bad)rec(x,true,{mode:'build',help});bad=false;pos++;b.disabled=true;playWordSyl(SY,pos-1);
+   if(pos===SY.length){observe(pr(),'w:'+w,true,{start,help,errors,mode:'build'});save();star();fb('');await wait(900);if(my!==T)return;await wd(w);if(my!==T)return;$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(!ab)}}
+  else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(SY[pos],x,'d:',SN);errors++;if(!bad){bad=true;ab=true;rec(SY[pos],false,{mode:'build',wrong:x})}fb('¡Casi! Prueba con otra sílaba','no')}})}
+function itemSylFind(c,d){if(chk())return;const start=Date.now();let help=0,errors=0,answered=false;const [w,pic,SY]=c,t=SY[0],all=sylsTo(pr().lv),SN=new Set();let miss=false;
  const o=shuf([t,...shuf(all.filter(x=>x!==t&&!hom(x,t))).slice(0,2)]);
  const my=draw(BACK+`<div class="stage"><div class="pic">${pic||''}</div><p class="fb" style="margin:0">¿Con qué sílaba empieza?</p><div class="row"><button class="ibtn snd" id="h" aria-label="Escuchar"><svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg></button></div><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">${o.map((x,k)=>`<button class="k sk" id="o${k}">${x}</button>`).join('')}</div><div class="fb" id="fb"></div></div>`);
- const hear=()=>wd(w);$('#h').onclick=hear;inst('sf','Toca la sílaba con la que empieza la palabra.').then(()=>{if(my===T)hear()});
- o.forEach((x,k)=>$('#o'+k).onclick=async()=>{if(x==t){if(!miss)rec(t,true);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,x,'',SN);if(!miss){miss=true;rec(t,false)}fb('Escucha otra vez','no')}})}
-function itemSylChoose(pool,all,d){if(chk())return;const t=nextLetter(pool),U=units(t),SN=new Set();let miss=false,nm=0;
+ const hear=()=>wd(w);$('#h').onclick=()=>{help++;hear()};inst('sf','Toca la sílaba con la que empieza la palabra.').then(()=>{if(my===T)hear()});
+ o.forEach((x,k)=>$('#o'+k).onclick=async()=>{if(answered)return;if(x==t){answered=true;rec(t,true,{start,help,errors,wrong:SN.size?[...SN][0].split('>')[1]:null,mode:'hear'});d.checkpoint?.(!miss);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,x,'',SN);miss=true;errors++;if(errors==2)help++;fb('Escucha otra vez','no')}})}
+function itemSylChoose(pool,all,d){if(chk())return;const start=Date.now();let help=0,errors=0,answered=false;const t=nextLetter(pool),U=units(t),SN=new Set();let miss=false,nm=0;
  const o=shuf([t,...dstrS(t,all,2)]);
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">¿Qué sílaba suena?</p><div class="row"><button class="ibtn snd" id="h" aria-label="Escuchar"><svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg></button></div><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:16px">${o.map((s,k)=>`<button class="k sk" id="o${k}">${s}</button>`).join('')}</div><div class="fb" id="fb"></div></div>`);
- const hear=()=>say('s:'+t,t,.7);$('#h').onclick=hear;inst('sc','Toca la sílaba que suena.').then(()=>{if(my===T)hear()});
- o.forEach((s,k)=>$('#o'+k).onclick=async()=>{if(s==t){if(!miss)rec(t,true);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,s,'',SN);if(!miss){miss=true;rec(t,false)}nm++;fb('Esa es «'+s+'». Escucha la diferencia','no');await say('s:'+s,s,.7);await wait(350);
+ const hear=()=>say('s:'+t,t,.7);$('#h').onclick=()=>{help++;hear()};inst('sc','Toca la sílaba que suena.').then(()=>{if(my===T)hear()});
+ o.forEach((s,k)=>$('#o'+k).onclick=async()=>{if(answered)return;if(s==t){answered=true;rec(t,true,{start,help,errors,wrong:SN.size?[...SN][0].split('>')[1]:null,mode:'hear'});d.checkpoint?.(!miss);star();fb('');await wait(700);if(my===T)d(!miss)}else{const b=$('#o'+k);b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(t,s,'',SN);miss=true;errors++;if(errors==2)help++;nm++;fb('Esa es «'+s+'». Escucha la diferencia','no');await say('s:'+s,s,.7);await wait(350);
   if(my!==T)return;if(nm>=2){const c=$('#o'+o.indexOf(t));if(c)c.classList.add('hint')}hear()}})}
 function itemText(t,d,sk){if(chk())return;const t0=Date.now();let rm='',ms=false;
  draw(BACK+`<div class="stage">${sk?'':'<p class="tip">Toca una palabra para oírla</p>'}<div class="txt${t.x.length>200?' long':t.x.length<=70?' sht':''}">${tapw(t.x.length>200?t.x.replace(/([.?!]) —/g,'$1\n—'):t.x)}</div><div class="row"><button class="btn alt" id="h"><svg class="vi" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg> Ayuda</button><button class="btn" id="n">Ya lo leí ➜</button></div></div>`);
@@ -2452,12 +2699,12 @@ function itemText(t,d,sk){if(chk())return;const t0=Date.now();let rm='',ms=false
 function altWord(w,ps){if(ps){const i=pr()?pr().lv:0;for(let n=0;n<8;n++){const x=pseudo(i);if(x&&x!==w)return [x,'👽']}return null}
  const li=LV.findIndex(l=>l.w.some(x=>x[0]==w));if(li<0)return null;let B=LV[li].w.filter(x=>x[0]!==w);if(!B.length)B=LV.slice(0,li+1).flatMap(l=>l.w).filter(x=>x[0]!==w);return B.length?B[rand(B.length)]:null}
 function altSyl(s){const l=LV.find(l=>l.s.includes(s));const B=l?l.s.filter(x=>x!==s):[];return B.length?B[rand(B.length)]:null}
-function itemRead(w,pic,d,ps,rp,tv){if(chk())return;if(SOLA()&&!rp&&!tv)return rdFree(w,d);const U=units(w);let t=0,cf=0;const TM=(pr().rm||'t')!='m'||!(window.SpeechRecognition||window.webkitSpeechRecognition);
+function itemRead(w,pic,d,ps,rp,tv){if(chk())return;const start=Date.now();let help=0;if(SOLA()&&!rp&&!tv)return rdFree(w,d);const U=units(w);let t=0,cf=0;const TM=(pr().rm||'t')!='m'||!(window.SpeechRecognition||window.webkitSpeechRecognition);
  const my=draw(BACK+`<div class="stage">${ps?'<p class="fb" style="margin:0 0 6px"><span class="lis">'+li('spark',18)+'</span>Palabra inventada: léela con los sonidos</p>':''}<div class="word">${U.map((c,i)=>`<span class="l${sil(U,i)?' mu':''}" id="l${i}">${c}</span>`).join('')}</div><div class="fb" id="fb">Escucha y luego di la palabra.</div><div class="acts">${EVB(TM)}<div class="row" id="nx"></div></div></div>`);
- let dn=0;const swap=()=>{if(rp)return false;const A=altWord(w,ps);if(!A)return false;dn=1;ps?prec(false):wrec(w,false);evOff();fb('Bien. Ahora lee esta otra, sin ayuda.');setTimeout(()=>{if(my===T)itemRead(A[0],A[1],d,ps,1)},1100);return true};
- const nxt=(ok,a)=>{if(dn)return;dn=1;ps?prec(ok):wrec(w,ok);evOff();if(a)return d(ok);$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(ok)};
+ let dn=0;const swap=()=>{if(rp)return false;const A=altWord(w,ps);if(!A)return false;dn=1;ps?prec(false):wrec(w,false,{start,errors:t,help:help+t,mode:"read"});evOff();fb('Bien. Ahora lee esta otra, sin ayuda.');setTimeout(()=>{if(my===T)itemRead(A[0],A[1],d,ps,1)},1100);return true};
+ const nxt=(ok,a)=>{if(dn)return;dn=1;ps?prec(ok):wrec(w,ok,{start,errors:t,help:help+t,mode:"read"});evOff();if(a)return d(ok);$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(ok)};
  let bid=0;const blend=async(full)=>{const me=++bid,Lt=[];for(let i=0;i<U.length;i++){const e=$('#l'+i);if(my!==T||me!==bid||!e)return;if(sil(U,i))continue;const e2=sil(U,i+1)?$('#l'+(i+1)):null;e.classList.add('on');if(e2)e2.classList.add('on');Lt.push(e,e2);if(CONT.has(U[i]))await sonidoEn(U,i,true);else{await sonidoEn(U,i);await wait(60)}}if(full&&my===T&&me===bid)await wd(w);Lt.forEach(x=>x&&x.classList.remove('on'))};
- $('#hear').onclick=()=>blend();inst('r','Lee la palabra en voz alta. Si quieres, escucha primero los sonidos.');
+ $('#hear').onclick=()=>{help++;blend()};inst('r','Lee la palabra en voz alta. Si quieres, escucha primero los sonidos.');
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  if(TM){fb('Lee en voz alta. El tutor valida si lo ha leído bien.');
   $('#ok2').onclick=async()=>{if(dn)return;if(t&&swap())return;if(t&&!cf&&!rp){cf=1;fb('Bien. Ahora léela otra vez, sin ayuda.');return}evOff();if(!t||cf)star();fb('');await wd(w);if(my===T)nxt(rp?!t:(!!cf||t<2),1)};
@@ -2471,15 +2718,15 @@ function itemRead(w,pic,d,ps,rp,tv){if(chk())return;if(SOLA()&&!rp&&!tv)return r
   const pv=r.onresult;r.onresult=e=>{r._g=1;if(r._h)return;r._h=1;try{r.stop()}catch(x){}pv(e)};r.onend=()=>{if(!r._g&&!r._e)fb('No oí nada. Pulsa el micrófono y prueba otra vez.','no')};r.onerror=e=>{r._e=1;const M={'not-allowed':'El micrófono está bloqueado. Revisa el permiso del sitio en Chrome (candado junto a la dirección).','service-not-allowed':'Chrome no permite el reconocimiento de voz en esta página.','audio-capture':'No encuentro ningún micrófono.','network':'El reconocimiento de voz de Chrome necesita internet.','no-speech':'No te oí. Prueba otra vez, un poco más cerca.'};fb(M[e.error]||'Error del micrófono: '+e.error,'no');if(e.error=='not-allowed'||e.error=='service-not-allowed'||e.error=='audio-capture'){$('#nx').innerHTML='<button class="btn" id="y">Lo dijo bien ✔</button><button class="btn alt" id="h2">Necesita ayuda</button>';$('#y').onclick=()=>{star();fb('');nxt(true,1)};$('#h2').onclick=()=>{blend();nxt(false)}}};
   try{r.start()}catch(e){fb('No puedo iniciar el micrófono: '+e.message,'no')}}}
 
-function itemBuild(w,pic,d,o){if(chk())return;const U=units(w),known=ORDER.slice(0,pr().lv+1),dk=!!(o&&o.dict),isS=!!(o&&o.syl)||(!pic&&!dk&&AUDL.has('silabas/'+fn(w))&&!AUDL.has('palabras/'+fn(w))),sayW=()=>isS?say('s:'+w,w,.7):wd(w),SN=new Set();let pos=0,bad=false,ab=false,ms=0;
+function itemBuild(w,pic,d,o){if(chk())return;const start=Date.now();let help=0,errors=0;const U=units(w),known=ORDER.slice(0,pr().lv+1),dk=!!(o&&o.dict),isS=!!(o&&o.syl)||(!pic&&!dk&&AUDL.has('silabas/'+fn(w))&&!AUDL.has('palabras/'+fn(w))),sayW=()=>isS?say('s:'+w,w,.7):wd(w),SN=new Set();let pos=0,bad=false,ab=false,ms=0;
  const pool=shuf([...U,...bank(U,known,dk&&U.length>3?3:2)]);
  const my=draw(BACK+`<div class="stage">${dk?'<p class="fb atl" style="margin:0">'+aic('write',30)+'Dictado: escucha y escribe</p>':''}<div class="pic" id="pc">${dk?li('phones',64):pic||''}</div><div class="word${U.length<=3?' bsy':''}">${U.map((c,i)=>`<span class="slot" id="s${i}"></span>`).join('')}</div><div class="grid bld${U.length<=3?' bsy':''}" style="grid-template-columns:repeat(${Math.min(pool.length,5)},1fr);--n:${pool.length}">${pool.map((c,i)=>`<button class="k" id="k${i}">${c}</button>`).join('')}</div><div class="row"><button class="ibtn snd" id="hear" aria-label="Escuchar"><svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg></button></div><div class="fb" id="fb"></div><div class="row" id="nx"></div></div>`);
- $('#hear').onclick=sayW;inst(dk?'dk':'b',dk?'Escucha la palabra y escríbela con las letras.':'Escucha la palabra y ordena las letras para formarla.').then(()=>{if(my===T)sayW()});
+ $('#hear').onclick=()=>{help++;sayW()};inst(dk?'dk':'b',dk?'Escucha la palabra y escríbela con las letras.':'Escucha la palabra y ordena las letras para formarla.').then(()=>{if(my===T)sayW()});
  pool.forEach((c,i)=>$('#k'+i).onclick=async()=>{if(pos>=U.length)return;const b=$('#k'+i);
-  if(c===U[pos]){$('#s'+pos).textContent=c;if(!bad)rec(c,true);bad=false;pos++;b.disabled=true;b.classList.remove('hint');if(isS&&pos===1&&c==='r')snd(c);else sonidoEn(U,pos-1);ms=0;
-   if(pos===U.length){star();if(dk){dkRec(w,!ab);const e=$('#pc');if(e){if(pic)e.textContent=pic;else e.innerHTML='<svg class="okc dkok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 12.6l4.4 4.4 8.4-9.4"/></svg>'}}fb('¡Lo lograste! '+w,'ok');await wait(900);if(my!==T)return;await sayW();if(my!==T)return;$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(!ab)}}
-  else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(U[pos],c,'d:',SN);if(!bad){bad=true;ab=true;rec(U[pos],false)}ms++;const cf=CONF.find(a=>a.includes(U[pos])&&a.includes(c));fb(cf&&HINT[U[pos]]?'Esa es la '+c+'. '+HINT[U[pos]]:'¡Casi! Prueba con otra letra','no');
-  if(ms>=2){const j=pool.findIndex((x,q)=>x===U[pos]&&!($('#k'+q)||{}).disabled),e=$('#k'+j);if(e)e.classList.add('hint');if(isS&&pos===0&&U[pos]==='r')snd('r');else sonidoEn(U,pos)}}})}
+  if(c===U[pos]){$('#s'+pos).textContent=c;if(!bad)rec(c,true,{mode:'build',help});bad=false;pos++;b.disabled=true;b.classList.remove('hint');if(isS&&pos===1&&c==='r')snd(c);else sonidoEn(U,pos-1);ms=0;
+   if(pos===U.length){observe(pr(),isS?w:'w:'+w,true,{start,help,errors,mode:'build'});save();d.checkpoint?.(!ab);star();if(dk){dkRec(w,!ab);const e=$('#pc');if(e){if(pic)e.textContent=pic;else e.innerHTML='<svg class="okc dkok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 12.6l4.4 4.4 8.4-9.4"/></svg>'}}fb('¡Lo lograste! '+w,'ok');await wait(900);if(my!==T)return;await sayW();if(my!==T)return;$('#nx').innerHTML='<button class="btn" id="n">Siguiente ➜</button>';$('#n').onclick=()=>d(!ab)}}
+  else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);cxRec(U[pos],c,'d:',SN);errors++;if(!bad){bad=true;ab=true;rec(U[pos],false,{mode:'build',wrong:c})}ms++;const cf=CONF.find(a=>a.includes(U[pos])&&a.includes(c));fb(cf&&HINT[U[pos]]?'Esa es la '+c+'. '+HINT[U[pos]]:'¡Casi! Prueba con otra letra','no');
+  if(ms>=2){help++;const j=pool.findIndex((x,q)=>x===U[pos]&&!($('#k'+q)||{}).disabled),e=$('#k'+j);if(e)e.classList.add('hint');if(isS&&pos===0&&U[pos]==='r')snd('r');else sonidoEn(U,pos)}}})}
 
 /* ---- Fase 3 · «Lee y toca» (D3 = a): comprobar la lectura de palabras sin un adulto ----
    Lectura en voz alta «Sola» (p.rm='s'): el subnivel Palabras usa «Lee y toca» (palabra → 3 dibujos; dibujo → 3 palabras) y el dictado;
@@ -2516,29 +2763,29 @@ function ltWDis(w,e,i){const R=[...new Set(LV.slice(0,i+1).flatMap(l=>l.w).map(x
   V=ltVar(w,i).filter(x=>ltFair(w,e,x)&&!R.some(r=>r[0]==x)),out=[],add=x=>{if(out.length<2&&!out.includes(x)&&!out.some(y=>hk(y)===hk(x)))out.push(x)},r1=shuf(R.filter(r=>r[1]==1).map(r=>r[0]));
  if(r1.length)add(r1[0]);shuf([...r1,...V]).forEach(add);R.sort((a,b)=>a[1]-b[1]||Math.random()-.5).forEach(r=>add(r[0]));return out}
 /* lo hecho en Lee y toca: p.lm (aparte de la lectura validada) y el repaso espaciado de la palabra */
-function ltRec(w,ok){const p=pr();if(!p)return;const m=p.lm=p.lm||{a:0,o:0};m.a++;if(ok)m.o++;const ws=p.ws=p.ws||{},x=ws[w]||{b:0,d:0};x.b=ok?Math.min(x.b+1,5):0;x.d=Date.now()+INT[x.b];ws[w]=x;acc1(ok);save()}
+function ltRec(w,ok,opt){const p=pr();if(!p)return;const m=p.lm=p.lm||{a:0,o:0};m.a++;if(ok)m.o++;acc1(observe(p,'w:'+w,ok,opt));save()}
 const SPK='<svg class="vi" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.4" y="8.6" width="4.6" height="6.8" rx="1.3"/><path d="M7 8.6l5.3-3.8c.75-.5 1.6 0 1.6.8v12.8c0 .8-.85 1.3-1.6.8L7 15.4"/><path d="M17 9.1a4.2 4.2 0 0 1 0 5.8"/><path d="M19.8 6.3a8.2 8.2 0 0 1 0 11.4"/></svg>';
 const ltWord=U=>`<div class="word">${U.map((c,k)=>`<span class="l${sil(U,k)?' mu':''}" id="l${k}">${c}</span>`).join('')}</div>`;
 /* los sonidos de la palabra, letra a letra (sin decir la palabra entera) */
 async function ltSnd(U,my){for(let k=0;k<U.length;k++){const e=$('#l'+k);if(my!==T)return;if(sil(U,k))continue;if(e)e.classList.add('on');if(CONT.has(U[k]))await sonidoEn(U,k,true);else{await sonidoEn(U,k);await wait(60)}if(e)e.classList.remove('on')}}
 /* Lee y toca: la palabra escrita (sin audio) y 3 dibujos */
-function itemMatch(w,e,d,i){if(chk())return;i=i==null?pr().lv:i;const U=units(w),DS=ltDis(w,e,i),o=shuf([e,...DS.map(x=>x[1])]),SN=new Set();let ms=0,dn=0;
+function itemMatch(w,e,d,i){if(chk())return;i=i==null?pr().lv:i;const U=units(w),DS=ltDis(w,e,i),o=shuf([e,...DS.map(x=>x[1])]),SN=new Set();let ms=0,dn=0;const start=Date.now();
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">Lee y toca su dibujo</p>${ltWord(U)}<div class="grid ltp" style="grid-template-columns:repeat(${o.length},1fr)">${o.map((x,k)=>`<button class="k" id="o${k}" aria-label="Dibujo ${k+1}">${x}</button>`).join('')}</div><div class="fb" id="fb"></div></div>`);
  inst('lt','Lee la palabra y toca su dibujo.');
  o.forEach((x,k)=>$('#o'+k).onclick=async()=>{if(dn)return;const b=$('#o'+k);
-  if(x===e){dn=1;ltRec(w,!ms);star();fb('');b.classList.add('cur');await wd(w);await wait(350);if(my===T)d(!ms)}
+  if(x===e){dn=1;ltRec(w,!ms,{start,errors:ms,help:+(ms>=2),mode:"read",corrected:true});d.checkpoint?.(!ms);star();fb('');b.classList.add('cur');await wd(w);await wait(350);if(my===T)d(!ms)}
   else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);ms++;const z=DS.find(q=>q[1]===x);if(z)cxRec(w,z[0],'w:',SN);
    if(ms<2)fb('Mira bien todas las letras y prueba otra vez.','no');else{fb('Escucha sus sonidos y vuelve a mirar.','no');const c=$('#o'+o.indexOf(e));if(c)c.classList.add('hint');await ltSnd(U,my)}}})}
 /* Lee y toca al revés: un dibujo y 3 palabras escritas parecidas */
-function itemMatchW(w,e,d,i){if(chk())return;i=i==null?pr().lv:i;const o=shuf([w,...ltWDis(w,e,i)]),SN=new Set();let ms=0,dn=0;
+function itemMatchW(w,e,d,i){if(chk())return;i=i==null?pr().lv:i;const o=shuf([w,...ltWDis(w,e,i)]),SN=new Set();let ms=0,dn=0;const start=Date.now();
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">Toca la palabra del dibujo</p><div class="pic">${e}</div><div class="grid ltw" style="grid-template-columns:1fr">${o.map((x,k)=>`<button class="k sy" id="o${k}">${x}</button>`).join('')}</div><div class="fb" id="fb"></div></div>`);
  inst('lw','Mira el dibujo y toca su palabra.');
  o.forEach((x,k)=>$('#o'+k).onclick=async()=>{if(dn)return;const b=$('#o'+k);
-  if(x===w){dn=1;ltRec(w,!ms);star();fb('');b.classList.add('cur');await wd(w);await wait(350);if(my===T)d(!ms)}
+  if(x===w){dn=1;ltRec(w,!ms,{start,errors:ms,help:+(ms>=2),mode:"read",corrected:true});d.checkpoint?.(!ms);star();fb('');b.classList.add('cur');await wd(w);await wait(350);if(my===T)d(!ms)}
   else{b.classList.add('shake');setTimeout(()=>b.classList.remove('shake'),300);ms++;cxRec(w,x,'w:',SN);fb(ms<2?'Esa no es. Lee despacio cada palabra.':'Fíjate en todas las letras.','no');if(ms>=2){const c=$('#o'+o.indexOf(w));if(c)c.classList.add('hint')}}})}
 /* una palabra en modo Sola (calentamiento y repaso): con dibujo, Lee y toca; sin dibujo, construirla */
 function ltSolo(w,d){const e=wordPic(w);if(e&&!LTX.has(w)&&ltDis(w,e,pr().lv).length>=2)return Math.random()<.7?itemMatch(w,e,()=>d()):itemMatchW(w,e,()=>d());
- itemBuild(w,'',ok=>{const p=pr(),ws=p.ws=p.ws||{},x=ws[w]||{b:0,d:0};x.b=ok?Math.min(x.b+1,5):0;x.d=Date.now()+INT[x.b];ws[w]=x;save();d()})}
+ itemBuild(w,'',()=>d())}
 /* modo Sola: leer en voz alta sin puntuar (lo que antes validaba el tutor) */
 function rdFree(w,d,syl){if(chk())return;const U=units(w);
  const my=draw(BACK+`<div class="stage"><p class="fb" style="margin:0">${syl?'Lee la sílaba en voz alta':'Lee la palabra en voz alta'}</p>${ltWord(U)}<div class="fb" id="fb">Si quieres, escucha antes los sonidos.</div><div class="row"><button class="ibtn snd" id="hear" aria-label="Escuchar los sonidos">${SPK}</button><button class="btn" id="n">Siguiente ➜</button></div></div>`);
